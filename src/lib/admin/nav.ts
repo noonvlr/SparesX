@@ -16,6 +16,7 @@ export type AdminNavIcon =
   | "ads"
   | "updates"
   | "reports"
+  | "analytics"
   | "settings"
   | "disputes"
   | "tools";
@@ -168,34 +169,16 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: "Platform",
     items: [
       {
-        href: "/admin/reports",
-        label: "Reports",
-        desc: "Visitors and platform counts",
-        icon: "reports",
-      },
-      {
         href: "/admin/analytics",
         label: "Analytics",
         desc: "Marketplace traffic and engagement",
-        icon: "reports",
+        icon: "analytics",
       },
       {
         href: "/admin/site-settings",
         label: "Site settings",
         desc: "SMS, OTP, and email credentials",
         icon: "settings",
-      },
-      {
-        href: "/admin/disputes",
-        label: "Dispute SOP",
-        desc: "Policy notes for chat disputes",
-        icon: "disputes",
-      },
-      {
-        href: "/admin/settings",
-        label: "All tools",
-        desc: "Full directory of admin pages",
-        icon: "tools",
       },
     ],
   },

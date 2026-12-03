@@ -177,12 +177,12 @@ export default function AdminChatPage() {
     <AdminPage>
       <AdminPageHeader
         title="Chat disputes"
-        description="Read-only chats for conflict review. Delete only for policy violations."
+        description="Read-only chats for conflict review. Prefer Support tickets first; open chats only when evidence is required."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/admin/disputes"
-              className="text-sm font-semibold text-[var(--brand)] hover:underline"
+              className="rounded-[var(--admin-radius-sm)] border border-[var(--admin-border)] bg-[var(--admin-card)] px-3 py-1.5 text-sm font-semibold text-[var(--brand)] hover:border-[var(--brand-muted)]"
             >
               Dispute SOP
             </Link>

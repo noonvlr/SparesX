@@ -16,6 +16,12 @@ import {
   AdminStatStrip,
   AdminToolbar,
 } from "@/components/admin/AdminToolbar";
+import {
+  AdminDesktopOnly,
+  AdminMobileCard,
+  AdminMobileCardList,
+  AdminMobileOnly,
+} from "@/components/admin/AdminResponsive";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
@@ -259,125 +265,199 @@ export default function AdminSupportPage() {
         </AdminFilterRow>
       </AdminToolbar>
 
-      <Card padding="none" className="overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 p-6 text-sm text-[var(--muted)]">
-            <Spinner size="sm" /> Loading…
-          </div>
-        ) : tickets.length === 0 ? (
-          <div className="p-6 text-sm text-[var(--muted)]">No cases in this view.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[720px]">
-              <thead className="bg-[var(--surface-2)] text-left text-xs uppercase tracking-wide text-[var(--muted)]">
-                <tr>
-                  <th className="px-3 py-2 font-semibold">Case</th>
-                  <th className="px-3 py-2 font-semibold">Type</th>
-                  <th className="px-3 py-2 font-semibold">Reporter</th>
-                  <th className="px-3 py-2 font-semibold">Target</th>
-                  <th className="px-3 py-2 font-semibold">Priority</th>
-                  <th className="px-3 py-2 font-semibold">Status</th>
-                  <th className="px-3 py-2 font-semibold">Created</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--divider)]">
-                {tickets.map((ticket) => (
-                  <tr
-                    key={ticket._id}
-                    className={ticket.adminUnread ? "bg-[var(--success-soft)]/30" : ""}
-                  >
-                    <td className="px-3 py-3">
-                      <Link
-                        href={`/admin/support/${ticket._id}`}
-                        className="font-semibold text-[var(--brand)] hover:underline"
-                      >
-                        {ticket.caseNumber || ticket._id.slice(-6)}
-                      </Link>
-                      <p className="text-xs text-[var(--muted)] line-clamp-1">
-                        {ticket.subject}
-                      </p>
-                    </td>
-                    <td className="px-3 py-3">
-                      <p>{ticket.kindLabel}</p>
-                      {ticket.reasonLabel ? (
-                        <p className="text-xs text-[var(--muted)]">
-                          {ticket.reasonLabel}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-3">
-                      {ticket.reporter?.name}
-                      <p className="text-xs text-[var(--muted)]">
-                        {ticket.reporter?.email}
-                      </p>
-                    </td>
-                    <td className="px-3 py-3">
-                      {ticket.productSnapshot?.productTitle ||
-                        ticket.reportedUserSnapshot?.name ||
-                        "—"}
-                    </td>
-                    <td className="px-3 py-3 capitalize">
-                      <span
-                        className={
-                          ticket.priority === "high"
-                            ? "font-semibold text-[var(--danger)]"
-                            : ""
-                        }
-                      >
-                        {ticket.priority || "normal"}
+      {loading ? (
+        <div className="flex items-center justify-center gap-2 rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)] p-6 text-sm text-[var(--muted)]">
+          <Spinner size="sm" /> Loading…
+        </div>
+      ) : tickets.length === 0 ? (
+        <div className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)] p-6 text-sm text-[var(--muted)]">
+          No cases in this view.
+        </div>
+      ) : (
+        <>
+          <AdminMobileOnly>
+            <AdminMobileCardList>
+              {tickets.map((ticket) => (
+                <AdminMobileCard
+                  key={ticket._id}
+                  title={
+                    <Link
+                      href={`/admin/support/${ticket._id}`}
+                      className="text-[var(--brand)] hover:underline"
+                    >
+                      {ticket.caseNumber || ticket._id.slice(-6)}
+                    </Link>
+                  }
+                  meta={
+                    <>
+                      <span className="line-clamp-1">{ticket.subject}</span>
+                      <span className="mt-0.5 block">
+                        {ticket.reporter?.name || "Unknown"} ·{" "}
+                        {new Date(ticket.createdAt).toLocaleDateString("en-IN")}
                       </span>
-                    </td>
-                    <td className="px-3 py-3">
+                    </>
+                  }
+                  badges={
+                    <>
                       <Badge tone={STATUS_TONE[ticket.status] || "neutral"}>
                         {ticket.statusLabel || ticket.status}
                       </Badge>
-                    </td>
-                    <td className="px-3 py-3 text-xs text-[var(--muted)] whitespace-nowrap">
-                      {new Date(ticket.createdAt).toLocaleString("en-IN")}
-                      {ticket.assignedTo?.name ? (
-                        <p>Assigned: {ticket.assignedTo.name}</p>
+                      <Badge
+                        tone={
+                          ticket.priority === "high" ? "danger" : "neutral"
+                        }
+                      >
+                        {ticket.priority || "normal"}
+                      </Badge>
+                      {ticket.adminUnread ? (
+                        <Badge tone="success">Unread</Badge>
                       ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {pages > 1 && (
-          <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] px-3 py-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={page <= 1 || loading}
-              onClick={() => {
-                const next = Math.max(1, page - 1);
-                setPage(next);
-                void load(next);
-              }}
-            >
-              Previous
-            </Button>
-            <span className="text-xs text-[var(--muted)]">
-              Page {page} / {pages} · {total} total
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={page >= pages || loading}
-              onClick={() => {
-                const next = Math.min(pages, page + 1);
-                setPage(next);
-                void load(next);
-              }}
-            >
-              Next
-            </Button>
-          </div>
-        )}
-      </Card>
+                    </>
+                  }
+                  actions={
+                    <Link
+                      href={`/admin/support/${ticket._id}`}
+                      className="inline-flex items-center rounded-[var(--radius)] bg-[var(--brand)] px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Open case
+                    </Link>
+                  }
+                >
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    {ticket.kindLabel || "Support"}
+                    {ticket.productSnapshot?.productTitle ||
+                    ticket.reportedUserSnapshot?.name
+                      ? ` · ${
+                          ticket.productSnapshot?.productTitle ||
+                          ticket.reportedUserSnapshot?.name
+                        }`
+                      : ""}
+                  </p>
+                </AdminMobileCard>
+              ))}
+            </AdminMobileCardList>
+          </AdminMobileOnly>
+
+          <AdminDesktopOnly>
+            <Card padding="none" className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[720px]">
+                  <thead className="bg-[var(--surface-2)] text-left text-xs uppercase tracking-wide text-[var(--muted)]">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Case</th>
+                      <th className="px-3 py-2 font-semibold">Type</th>
+                      <th className="px-3 py-2 font-semibold">Reporter</th>
+                      <th className="px-3 py-2 font-semibold">Target</th>
+                      <th className="px-3 py-2 font-semibold">Priority</th>
+                      <th className="px-3 py-2 font-semibold">Status</th>
+                      <th className="px-3 py-2 font-semibold">Created</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--divider)]">
+                    {tickets.map((ticket) => (
+                      <tr
+                        key={ticket._id}
+                        className={
+                          ticket.adminUnread
+                            ? "bg-[var(--success-soft)]/30"
+                            : ""
+                        }
+                      >
+                        <td className="px-3 py-3">
+                          <Link
+                            href={`/admin/support/${ticket._id}`}
+                            className="font-semibold text-[var(--brand)] hover:underline"
+                          >
+                            {ticket.caseNumber || ticket._id.slice(-6)}
+                          </Link>
+                          <p className="text-xs text-[var(--muted)] line-clamp-1">
+                            {ticket.subject}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3">
+                          <p>{ticket.kindLabel}</p>
+                          {ticket.reasonLabel ? (
+                            <p className="text-xs text-[var(--muted)]">
+                              {ticket.reasonLabel}
+                            </p>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-3">
+                          {ticket.reporter?.name}
+                          <p className="text-xs text-[var(--muted)]">
+                            {ticket.reporter?.email}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3">
+                          {ticket.productSnapshot?.productTitle ||
+                            ticket.reportedUserSnapshot?.name ||
+                            "—"}
+                        </td>
+                        <td className="px-3 py-3 capitalize">
+                          <span
+                            className={
+                              ticket.priority === "high"
+                                ? "font-semibold text-[var(--danger)]"
+                                : ""
+                            }
+                          >
+                            {ticket.priority || "normal"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <Badge tone={STATUS_TONE[ticket.status] || "neutral"}>
+                            {ticket.statusLabel || ticket.status}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-3 text-xs text-[var(--muted)] whitespace-nowrap">
+                          {new Date(ticket.createdAt).toLocaleString("en-IN")}
+                          {ticket.assignedTo?.name ? (
+                            <p>Assigned: {ticket.assignedTo.name}</p>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </AdminDesktopOnly>
+        </>
+      )}
+
+      {pages > 1 && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)] px-3 py-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={page <= 1 || loading}
+            onClick={() => {
+              const next = Math.max(1, page - 1);
+              setPage(next);
+              void load(next);
+            }}
+          >
+            Previous
+          </Button>
+          <span className="text-xs text-[var(--muted)]">
+            Page {page} / {pages} · {total} total
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={page >= pages || loading}
+            onClick={() => {
+              const next = Math.min(pages, page + 1);
+              setPage(next);
+              void load(next);
+            }}
+          >
+            Next
+          </Button>
+        </div>
+      )}
     </AdminPage>
   );
 }

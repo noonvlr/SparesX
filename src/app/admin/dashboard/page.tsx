@@ -6,7 +6,6 @@ import { AdminPage } from "@/components/layout";
 import { Badge } from "@/components/ui/Card";
 import { Alert } from "@/components/ui/Alert";
 import { authFetch } from "@/lib/auth/clientAuth";
-import { AdminNavDirectory } from "@/components/admin/AdminNav";
 import {
   AdminPageHeader,
   AdminSection,
@@ -50,7 +49,7 @@ export default function AdminDashboard() {
       <AdminPage>
         <AdminPageHeader
           title="Dashboard"
-          description="Overview of marketplace activity and platform performance."
+          description="Actionable marketplace status — start with what needs attention."
         />
         <Alert tone="danger">{error}</Alert>
       </AdminPage>
@@ -62,9 +61,9 @@ export default function AdminDashboard() {
       <AdminPage>
         <AdminPageHeader
           title="Dashboard"
-          description="Overview of marketplace activity and platform performance."
+          description="Actionable marketplace status — start with what needs attention."
         />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 mb-8">
+        <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
@@ -72,7 +71,7 @@ export default function AdminDashboard() {
             />
           ))}
         </div>
-        <AdminSkeleton rows={5} />
+        <AdminSkeleton rows={4} />
       </AdminPage>
     );
   }
@@ -104,11 +103,14 @@ export default function AdminDashboard() {
     <AdminPage>
       <AdminPageHeader
         title="Dashboard"
-        description="Overview of marketplace activity and platform performance."
+        description="Actionable marketplace status — start with what needs attention."
       />
 
       {attention.length > 0 ? (
-        <AdminSection title="Needs attention" description="Actionable items first.">
+        <AdminSection
+          title="Needs attention"
+          description="Jump straight into pending work."
+        >
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {attention.map((item) => (
               <Link
@@ -124,9 +126,17 @@ export default function AdminDashboard() {
             ))}
           </div>
         </AdminSection>
-      ) : null}
+      ) : (
+        <Alert tone="success" className="mb-6">
+          Nothing urgent — no pending listings, unread support, or open
+          requests.
+        </Alert>
+      )}
 
-      <AdminSection title="Key metrics">
+      <AdminSection
+        title="At a glance"
+        description="Sparse ops metrics. Traffic detail lives in Analytics."
+      >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <AdminStatCard
             label="Users"
@@ -135,7 +145,7 @@ export default function AdminDashboard() {
             href="/admin/users"
           />
           <AdminStatCard
-            label="Products"
+            label="Listings"
             value={stats.productCount ?? 0}
             hint={
               stats.pendingProducts
@@ -148,15 +158,15 @@ export default function AdminDashboard() {
           <AdminStatCard
             label="Support unread"
             value={stats.unreadSupport ?? 0}
-            hint="Open tickets needing reply"
+            hint="Tickets needing reply"
             href="/admin/support"
             warn={(stats.unreadSupport ?? 0) > 0}
           />
           <AdminStatCard
             label="Visitors (30d)"
             value={stats.visitors?.last30 ?? 0}
-            hint={`${stats.visitors?.today ?? 0} today`}
-            href="/admin/reports"
+            hint={`${stats.visitors?.today ?? 0} today · Analytics`}
+            href="/admin/analytics"
           />
         </div>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -193,13 +203,6 @@ export default function AdminDashboard() {
             </Link>
           ))}
         </div>
-      </AdminSection>
-
-      <AdminSection
-        title="All tools"
-        description="Same map as the sidebar — grouped by job."
-      >
-        <AdminNavDirectory supportUnread={stats.unreadSupport ?? 0} />
       </AdminSection>
     </AdminPage>
   );

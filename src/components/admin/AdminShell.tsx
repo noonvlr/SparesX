@@ -11,6 +11,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AdminSidebarNav } from "@/components/admin/AdminNav";
 import {
+  AdminIcon,
   IconHome,
   IconLogout,
   IconMenu,
@@ -18,7 +19,7 @@ import {
 } from "@/components/admin/AdminIcons";
 import { AdminBreadcrumbs } from "@/components/admin/AdminPageChrome";
 import { BrandMark } from "@/components/BrandMark";
-import { Avatar } from "@/components/ui/Card";
+import { Avatar, Badge } from "@/components/ui/Card";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import {
   authFetch,
@@ -26,6 +27,7 @@ import {
   getCachedRole,
   setCachedSessionUser,
 } from "@/lib/auth/clientAuth";
+import { ADMIN_PRIMARY, isAdminNavActive } from "@/lib/admin/nav";
 import { cn } from "@/lib/ui/cn";
 
 const COLLAPSE_KEY = "sparesx-admin-sidebar-collapsed";
@@ -357,6 +359,47 @@ export default function AdminShell({
               {children}
             </div>
           </main>
+
+          {/* Mobile quick destinations — ADMIN_PRIMARY */}
+          <nav
+            aria-label="Admin quick links"
+            className="sticky bottom-0 z-20 border-t border-[var(--admin-border)] bg-[var(--admin-topbar)]/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-md lg:hidden"
+          >
+            <ul className="grid grid-cols-4 gap-0.5">
+              {ADMIN_PRIMARY.map((item) => {
+                const active = isAdminNavActive(pathname, item.href);
+                const badge =
+                  item.badgeKey === "support" && supportUnread > 0
+                    ? supportUnread
+                    : 0;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className={cn(
+                        "relative flex flex-col items-center gap-0.5 rounded-[var(--admin-radius-sm)] px-1 py-2 text-[10px] font-medium",
+                        active
+                          ? "bg-[var(--brand-soft)] text-[var(--brand-hover)]"
+                          : "text-[var(--muted)] hover:bg-[var(--surface-3)] hover:text-[var(--ink)]",
+                      )}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      <AdminIcon name={item.icon} className="h-5 w-5" />
+                      <span className="truncate">{item.label}</span>
+                      {badge > 0 ? (
+                        <Badge
+                          tone="success"
+                          className="absolute right-1 top-1 min-w-[1rem] justify-center border-0 bg-[var(--success)] px-1 py-0 text-[9px] text-white"
+                        >
+                          {badge > 9 ? "9+" : badge}
+                        </Badge>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
         </div>
       </div>
     </AdminShellContext.Provider>

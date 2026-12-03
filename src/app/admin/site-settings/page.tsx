@@ -183,13 +183,14 @@ export default function SiteSettingsPage() {
     <AdminPage containerSize="md">
       <AdminPageHeader
         title="Site settings"
-        description="Control SMS provider credentials and email OTP SMTP. Secrets are encrypted at rest. Leave password fields blank to keep existing values."
+        description="Marketplace rules, SMS providers, and email OTP. Leave secret fields blank to keep the current value."
       />
 
       {!settings.encryptionReady && (
         <Alert tone="warning" className="mb-4">
-          Set <code className="font-mono">SETTINGS_ENCRYPTION_KEY</code> (32+
-          characters) in your environment before saving credentials.
+          Encryption is not ready yet. Set{" "}
+          <code className="font-mono">SETTINGS_ENCRYPTION_KEY</code> (32+
+          characters) in the environment before saving API keys or passwords.
         </Alert>
       )}
 
@@ -204,11 +205,14 @@ export default function SiteSettingsPage() {
         </Alert>
       )}
 
-      <form onSubmit={save} className="space-y-8">
+      <form onSubmit={save} className="space-y-6 pb-20">
         <Card padding="md" className="space-y-3">
-          <h2 className="text-lg font-semibold text-[var(--ink)]">
+          <h2 className="text-base font-semibold text-[var(--ink)]">
             Marketplace moderation
           </h2>
+          <p className="text-xs text-[var(--muted)]">
+            Controls whether new listings need admin approval before going live.
+          </p>
           <label className="flex items-start gap-3 text-sm cursor-pointer">
             <Checkbox
               checked={settings.requireListingApproval}
@@ -232,7 +236,10 @@ export default function SiteSettingsPage() {
         </Card>
 
         <Card padding="md" className="space-y-4">
-          <h2 className="text-lg font-semibold text-[var(--ink)]">Active SMS provider</h2>
+          <h2 className="text-base font-semibold text-[var(--ink)]">Active SMS provider</h2>
+          <p className="text-xs text-[var(--muted)]">
+            Choose which provider sends OTP SMS. Configure credentials in the sections below.
+          </p>
           <div className="flex flex-wrap gap-4">
             {(
               [
@@ -266,7 +273,7 @@ export default function SiteSettingsPage() {
         </Card>
 
         <Card padding="md" className="space-y-3">
-          <h2 className="text-lg font-semibold text-[var(--ink)]">Renflair OTP SMS</h2>
+          <h2 className="text-base font-semibold text-[var(--ink)]">Renflair OTP SMS</h2>
           <p className="text-xs text-[var(--muted)]">
             Sends a 6-digit phone verification OTP through{" "}
             <code className="font-mono">sms.renflair.in</code>. Paste the API key
@@ -293,7 +300,7 @@ export default function SiteSettingsPage() {
         </Card>
 
         <Card padding="md" className="space-y-3">
-          <h2 className="text-lg font-semibold text-[var(--ink)]">Twilio</h2>
+          <h2 className="text-base font-semibold text-[var(--ink)]">Twilio</h2>
           <p className="text-xs text-[var(--muted)]">
             Trial accounts cannot send custom SMS text. Create a{" "}
             <strong>Verify</strong> service in Twilio and paste the Service SID
@@ -353,7 +360,7 @@ export default function SiteSettingsPage() {
         </Card>
 
         <Card padding="md" className="space-y-3">
-          <h2 className="text-lg font-semibold text-[var(--ink)]">MSG91</h2>
+          <h2 className="text-base font-semibold text-[var(--ink)]">MSG91</h2>
           <Field
             label="Auth key"
             htmlFor="msg91-key"
@@ -392,7 +399,7 @@ export default function SiteSettingsPage() {
         </Card>
 
         <Card padding="md" className="space-y-3">
-          <h2 className="text-lg font-semibold text-[var(--ink)]">
+          <h2 className="text-base font-semibold text-[var(--ink)]">
             Email OTP SMTP (optional override)
           </h2>
           <p className="text-xs text-[var(--muted)]">
@@ -470,13 +477,20 @@ export default function SiteSettingsPage() {
           </div>
         </Card>
 
-        <Button type="submit" loading={saving}>
-          Save settings
-        </Button>
+        <div className="sticky bottom-3 z-20 -mx-1 rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)]/95 px-3 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.08)] backdrop-blur supports-[backdrop-filter]:bg-[var(--admin-card)]/85 sm:mx-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-[var(--muted)]">
+              Secrets stay encrypted. Blank password fields keep existing values.
+            </p>
+            <Button type="submit" loading={saving} className="shrink-0">
+              Save settings
+            </Button>
+          </div>
+        </div>
       </form>
 
       <Card padding="md" className="mt-10 space-y-3">
-        <h2 className="text-lg font-semibold text-[var(--ink)]">Test SMS</h2>
+        <h2 className="text-base font-semibold text-[var(--ink)]">Test SMS</h2>
         <p className="text-xs text-[var(--muted)]">
           Sends a test OTP via the active saved provider. Save settings first if
           you just changed the provider or API key.

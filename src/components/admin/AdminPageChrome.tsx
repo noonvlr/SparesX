@@ -16,20 +16,29 @@ export function AdminBreadcrumbs({
   const pathname = usePathname() || "";
   const crumbs = items ?? getAdminBreadcrumbs(pathname);
 
+  const last = crumbs[crumbs.length - 1];
+
   return (
     <nav aria-label="Breadcrumb" className={cn("min-w-0", className)}>
-      <ol className="flex flex-wrap items-center gap-1 text-xs text-[var(--muted)]">
+      {/* Mobile: current page only — full trail competes with menu + actions */}
+      <p
+        className="truncate text-sm font-medium text-[var(--ink)] sm:hidden"
+        aria-current="page"
+      >
+        {last?.label ?? "Admin"}
+      </p>
+      <ol className="hidden flex-wrap items-center gap-1 text-xs text-[var(--muted)] sm:flex">
         {crumbs.map((crumb, i) => {
-          const last = i === crumbs.length - 1;
+          const isLast = i === crumbs.length - 1;
           return (
-            <li key={`${crumb.label}-${i}`} className="flex items-center gap-1 min-w-0">
+            <li key={`${crumb.label}-${i}`} className="flex min-w-0 items-center gap-1">
               {i > 0 ? (
-                <IconChevron className="opacity-50 shrink-0" />
+                <IconChevron className="shrink-0 opacity-50" />
               ) : null}
-              {crumb.href && !last ? (
+              {crumb.href && !isLast ? (
                 <Link
                   href={crumb.href}
-                  className="truncate hover:text-[var(--ink)] transition-colors"
+                  className="truncate transition-colors hover:text-[var(--ink)]"
                 >
                   {crumb.label}
                 </Link>
@@ -37,9 +46,9 @@ export function AdminBreadcrumbs({
                 <span
                   className={cn(
                     "truncate",
-                    last ? "font-medium text-[var(--ink-secondary)]" : undefined,
+                    isLast ? "font-medium text-[var(--ink-secondary)]" : undefined,
                   )}
-                  aria-current={last ? "page" : undefined}
+                  aria-current={isLast ? "page" : undefined}
                 >
                   {crumb.label}
                 </span>

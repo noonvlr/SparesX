@@ -100,7 +100,7 @@ export default function AdminAdsAnalyticsPage() {
   return (
     <AdminPage>
       <AdminPageHeader
-        title="Promo analytics"
+        title="Promo performance"
         description="Impressions, clicks, and CTR from daily rollups (IST days). Source of truth: AdDailyStat."
       />
       <AdsSubnav />

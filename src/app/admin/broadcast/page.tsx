@@ -226,28 +226,28 @@ export default function AdminBroadcastPage() {
 
   return (
     <AdminPage>
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
-        <AdminPageHeader
-          title="Broadcast Messages"
-          description="Send targeted in-app messages to users based on account activity and profile."
-        />
-        <div className="flex flex-wrap gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void loadPreview()}
-            disabled={previewLoading}
-          >
-            Refresh
-          </Button>
-          <Link href="/admin/broadcast/history">
-            <Button type="button" variant="secondary" size="sm">
-              Broadcast history
+      <AdminPageHeader
+        title="Broadcast"
+        description="Send targeted in-app messages by account activity and profile."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadPreview()}
+              disabled={previewLoading}
+            >
+              Refresh
             </Button>
-          </Link>
-        </div>
-      </div>
+            <Link href="/admin/broadcast/history">
+              <Button type="button" variant="secondary" size="sm">
+                History
+              </Button>
+            </Link>
+          </div>
+        }
+      />
 
       {error ? (
         <Alert tone="danger" className="mb-4">

@@ -20,6 +20,12 @@ import {
   AdminStatusChip,
   AdminToolbar,
 } from "@/components/admin/AdminToolbar";
+import {
+  AdminDesktopOnly,
+  AdminMobileCard,
+  AdminMobileCardList,
+  AdminMobileOnly,
+} from "@/components/admin/AdminResponsive";
 
 const STATUS_TONE: Record<string, "warning" | "success" | "danger" | "neutral"> = {
   pending: "warning",
@@ -367,167 +373,304 @@ export default function AdminProductsPage() {
           <Spinner /> Loading…
         </div>
       ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH className="w-10">
-                <Checkbox
-                  checked={
-                    products.length > 0 && selectedIds.length === products.length
-                  }
-                  onChange={toggleSelectAll}
-                  aria-label="Select all products"
-                />
-              </TH>
-              <TH>Product</TH>
-              <TH>Fitment</TH>
-              <TH>Price</TH>
-              <TH>Status</TH>
-              <TH>Seller</TH>
-              <TH>Actions</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {products.length === 0 && (
-              <TR>
-                <TD colSpan={7} className="text-center text-[var(--muted)] py-8">
-                  No products found.
-                </TD>
-              </TR>
-            )}
-            {products.map((p) => (
-              <TR key={p._id} className="align-top">
-                <TD>
-                  <Checkbox
-                    checked={selectedIds.includes(p._id)}
-                    onChange={() => toggleSelect(p._id)}
-                    aria-label={`Select ${p.name}`}
-                  />
-                </TD>
-                <TD>
-                  <div className="flex gap-3">
-                    {p.images?.[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={p.images[0]}
-                        alt=""
-                        className="w-12 h-12 rounded-[var(--radius)] object-cover border border-[var(--border)]"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-[var(--radius)] bg-[var(--surface-3)]" />
-                    )}
-                    <div className="min-w-0">
-                      <p className="font-semibold text-[var(--ink)] line-clamp-1">
-                        {p.name}
-                        {p.featured && (
-                          <Badge tone="warning" className="ml-2">
-                            ★ Featured
-                          </Badge>
-                        )}
-                        {p.tags?.includes("possible_duplicate") ? (
-                          <Badge tone="warning" className="ml-2">
-                            Duplicate?
-                          </Badge>
+        <>
+          <AdminMobileOnly>
+            {products.length === 0 ? (
+              <p className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)] px-4 py-8 text-center text-sm text-[var(--muted)]">
+                No products found.
+              </p>
+            ) : (
+              <AdminMobileCardList>
+                {products.map((p) => (
+                  <AdminMobileCard
+                    key={p._id}
+                    title={
+                      <span className="flex items-center gap-2">
+                        <Checkbox
+                          checked={selectedIds.includes(p._id)}
+                          onChange={() => toggleSelect(p._id)}
+                          aria-label={`Select ${p.name}`}
+                        />
+                        <span className="truncate">{p.name}</span>
+                      </span>
+                    }
+                    meta={
+                      <>
+                        ₹{Number(p.price).toLocaleString("en-IN")}
+                        {p.brand ? ` · ${p.brand}` : ""}
+                        {p.deviceModel ? ` ${p.deviceModel}` : ""}
+                        {p.technician?.name
+                          ? ` · ${p.technician.name}`
+                          : ""}
+                      </>
+                    }
+                    badges={
+                      <>
+                        <Badge
+                          tone={STATUS_TONE[p.status] || "neutral"}
+                          className="capitalize"
+                        >
+                          {p.status}
+                        </Badge>
+                        {p.featured ? (
+                          <Badge tone="warning">Featured</Badge>
                         ) : null}
-                      </p>
-                      <p className="text-xs text-[var(--muted)] line-clamp-2">
-                        {p.description}
-                      </p>
-                      <p className="text-[11px] text-[var(--muted)] mt-0.5 capitalize">
-                        {p.condition}
-                        {p.priceNegotiable ? " · Negotiable" : ""}
-                      </p>
-                    </div>
-                  </div>
-                </TD>
-                <TD className="text-xs text-[var(--ink-secondary)]">
-                  <p className="capitalize">{p.deviceCategory || "—"}</p>
-                  <p>
-                    {p.brand || "—"} {p.deviceModel || ""}
-                  </p>
-                  <p className="text-[var(--muted)] capitalize">
-                    {p.partType || "—"}
-                  </p>
-                </TD>
-                <TD className="font-semibold whitespace-nowrap">
-                  ₹{Number(p.price).toLocaleString("en-IN")}
-                </TD>
-                <TD>
-                  <Badge tone={STATUS_TONE[p.status] || "neutral"} className="capitalize">
-                    {p.status}
-                  </Badge>
-                </TD>
-                <TD className="text-xs text-[var(--ink-secondary)]">
-                  <p className="font-medium">{p.technician?.name || "N/A"}</p>
-                  <p className="text-[var(--muted)]">{p.technician?.email}</p>
-                </TD>
-                <TD>
-                  <div className="flex flex-wrap gap-1.5 max-w-[220px]">
-                    {p.status !== "approved" && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="success"
-                        disabled={busyId === p._id}
-                        onClick={() =>
-                          patchProduct(p._id, { status: "approved" })
+                        {p.tags?.includes("possible_duplicate") ? (
+                          <Badge tone="warning">Duplicate?</Badge>
+                        ) : null}
+                      </>
+                    }
+                    actions={
+                      <>
+                        {p.status !== "approved" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="success"
+                            disabled={busyId === p._id}
+                            onClick={() =>
+                              patchProduct(p._id, { status: "approved" })
+                            }
+                          >
+                            Approve
+                          </Button>
+                        ) : null}
+                        {p.status !== "rejected" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="soft"
+                            disabled={busyId === p._id}
+                            onClick={() =>
+                              patchProduct(p._id, { status: "rejected" })
+                            }
+                            className="bg-[var(--warning-soft)] text-[var(--warning)]"
+                          >
+                            Reject
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="soft"
+                          onClick={() => openEdit(p)}
+                        >
+                          Edit
+                        </Button>
+                        <details className="relative">
+                          <summary className="list-none cursor-pointer rounded-[var(--radius)] border border-[var(--border-strong)] px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-3)] [&::-webkit-details-marker]:hidden">
+                            More
+                          </summary>
+                          <div className="absolute right-0 z-10 mt-1 flex min-w-[9rem] flex-col gap-1 rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)] p-1.5 shadow-[var(--shadow-md)]">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={busyId === p._id}
+                              onClick={() =>
+                                patchProduct(p._id, { featured: !p.featured })
+                              }
+                              className="justify-start"
+                            >
+                              {p.featured ? "Unfeature" : "Feature"}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={busyId === p._id}
+                              onClick={() => deleteProduct(p._id, p.name)}
+                              className="justify-start text-[var(--danger)]"
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </details>
+                      </>
+                    }
+                  />
+                ))}
+              </AdminMobileCardList>
+            )}
+          </AdminMobileOnly>
+
+          <AdminDesktopOnly>
+            <div className="overflow-x-auto rounded-[var(--admin-radius)] border border-[var(--admin-border)]">
+              <Table>
+                <THead>
+                  <TR>
+                    <TH className="w-10">
+                      <Checkbox
+                        checked={
+                          products.length > 0 &&
+                          selectedIds.length === products.length
                         }
-                        className="text-[11px] h-8 min-h-0 px-2"
+                        onChange={toggleSelectAll}
+                        aria-label="Select all products"
+                      />
+                    </TH>
+                    <TH>Product</TH>
+                    <TH>Fitment</TH>
+                    <TH>Price</TH>
+                    <TH>Status</TH>
+                    <TH>Seller</TH>
+                    <TH>Actions</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {products.length === 0 && (
+                    <TR>
+                      <TD
+                        colSpan={7}
+                        className="py-8 text-center text-[var(--muted)]"
                       >
-                        Approve
-                      </Button>
-                    )}
-                    {p.status !== "rejected" && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="soft"
-                        disabled={busyId === p._id}
-                        onClick={() =>
-                          patchProduct(p._id, { status: "rejected" })
-                        }
-                        className="text-[11px] h-8 min-h-0 px-2 bg-[var(--warning-soft)] text-[var(--warning)] hover:opacity-90"
-                      >
-                        Reject
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={busyId === p._id}
-                      onClick={() =>
-                        patchProduct(p._id, { featured: !p.featured })
-                      }
-                      className="text-[11px] h-8 min-h-0 px-2"
-                    >
-                      {p.featured ? "Unfeature" : "Feature"}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="soft"
-                      onClick={() => openEdit(p)}
-                      className="text-[11px] h-8 min-h-0 px-2"
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="danger"
-                      disabled={busyId === p._id}
-                      onClick={() => deleteProduct(p._id, p.name)}
-                      className="text-[11px] h-8 min-h-0 px-2"
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+                        No products found.
+                      </TD>
+                    </TR>
+                  )}
+                  {products.map((p) => (
+                    <TR key={p._id} className="align-top">
+                      <TD>
+                        <Checkbox
+                          checked={selectedIds.includes(p._id)}
+                          onChange={() => toggleSelect(p._id)}
+                          aria-label={`Select ${p.name}`}
+                        />
+                      </TD>
+                      <TD>
+                        <div className="flex gap-3">
+                          {p.images?.[0] ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={p.images[0]}
+                              alt=""
+                              className="h-12 w-12 rounded-[var(--radius)] border border-[var(--border)] object-cover"
+                            />
+                          ) : (
+                            <div className="h-12 w-12 rounded-[var(--radius)] bg-[var(--surface-3)]" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="line-clamp-1 font-semibold text-[var(--ink)]">
+                              {p.name}
+                              {p.featured ? (
+                                <Badge tone="warning" className="ml-2">
+                                  ★ Featured
+                                </Badge>
+                              ) : null}
+                              {p.tags?.includes("possible_duplicate") ? (
+                                <Badge tone="warning" className="ml-2">
+                                  Duplicate?
+                                </Badge>
+                              ) : null}
+                            </p>
+                            <p className="line-clamp-2 text-xs text-[var(--muted)]">
+                              {p.description}
+                            </p>
+                            <p className="mt-0.5 text-[11px] capitalize text-[var(--muted)]">
+                              {p.condition}
+                              {p.priceNegotiable ? " · Negotiable" : ""}
+                            </p>
+                          </div>
+                        </div>
+                      </TD>
+                      <TD className="text-xs text-[var(--ink-secondary)]">
+                        <p className="capitalize">{p.deviceCategory || "—"}</p>
+                        <p>
+                          {p.brand || "—"} {p.deviceModel || ""}
+                        </p>
+                        <p className="capitalize text-[var(--muted)]">
+                          {p.partType || "—"}
+                        </p>
+                      </TD>
+                      <TD className="whitespace-nowrap font-semibold">
+                        ₹{Number(p.price).toLocaleString("en-IN")}
+                      </TD>
+                      <TD>
+                        <Badge
+                          tone={STATUS_TONE[p.status] || "neutral"}
+                          className="capitalize"
+                        >
+                          {p.status}
+                        </Badge>
+                      </TD>
+                      <TD className="text-xs text-[var(--ink-secondary)]">
+                        <p className="font-medium">
+                          {p.technician?.name || "N/A"}
+                        </p>
+                        <p className="text-[var(--muted)]">
+                          {p.technician?.email}
+                        </p>
+                      </TD>
+                      <TD>
+                        <div className="flex max-w-[220px] flex-wrap gap-1.5">
+                          {p.status !== "approved" ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="success"
+                              disabled={busyId === p._id}
+                              onClick={() =>
+                                patchProduct(p._id, { status: "approved" })
+                              }
+                              className="h-8 min-h-0 px-2 text-[11px]"
+                            >
+                              Approve
+                            </Button>
+                          ) : null}
+                          {p.status !== "rejected" ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="soft"
+                              disabled={busyId === p._id}
+                              onClick={() =>
+                                patchProduct(p._id, { status: "rejected" })
+                              }
+                              className="h-8 min-h-0 bg-[var(--warning-soft)] px-2 text-[11px] text-[var(--warning)] hover:opacity-90"
+                            >
+                              Reject
+                            </Button>
+                          ) : null}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busyId === p._id}
+                            onClick={() =>
+                              patchProduct(p._id, { featured: !p.featured })
+                            }
+                            className="h-8 min-h-0 px-2 text-[11px]"
+                          >
+                            {p.featured ? "Unfeature" : "Feature"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="soft"
+                            onClick={() => openEdit(p)}
+                            className="h-8 min-h-0 px-2 text-[11px]"
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="danger"
+                            disabled={busyId === p._id}
+                            onClick={() => deleteProduct(p._id, p.name)}
+                            className="h-8 min-h-0 px-2 text-[11px]"
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </div>
+          </AdminDesktopOnly>
+        </>
       )}
 
       <Modal

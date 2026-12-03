@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminPage } from "@/components/layout";
 import { AdminPageHeader } from "@/components/admin/AdminPageChrome";
-import { Card } from "@/components/ui/Card";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -30,34 +29,6 @@ type OverviewData = {
     ctr: number | null;
   };
 };
-
-function StatCard({
-  label,
-  value,
-  href,
-}: {
-  label: string;
-  value: string | number;
-  href?: string;
-}) {
-  const inner = (
-    <Card padding="md" hover={Boolean(href)} className="h-full">
-      <p className="text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
-        {label}
-      </p>
-      <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--ink)]">
-        {value}
-      </p>
-    </Card>
-  );
-  return href ? (
-    <Link href={href} className="block">
-      {inner}
-    </Link>
-  ) : (
-    inner
-  );
-}
 
 export default function AdminAdsOverviewPage() {
   const [data, setData] = useState<OverviewData | null>(null);
@@ -89,12 +60,13 @@ export default function AdminAdsOverviewPage() {
 
   const c = data?.campaigns;
   const a = data?.analytics;
+  const needsAction = (c?.draft ?? 0) + (c?.paused ?? 0) + (c?.expired ?? 0);
 
   return (
     <AdminPage>
       <AdminPageHeader
         title="Ads"
-        description="Placements, campaigns, and promo performance"
+        description="Campaign status and shortcuts. Detailed CTR lives under Promo performance."
       />
       <AdsSubnav />
 
@@ -109,61 +81,93 @@ export default function AdminAdsOverviewPage() {
           <Spinner />
         </div>
       ) : data ? (
-        <>
-          <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <StatCard label="Total campaigns" value={c!.total} href="/admin/ads/campaigns" />
-            <StatCard label="Live" value={c!.live} href="/admin/ads/campaigns" />
-            <StatCard label="Scheduled" value={c!.scheduled} />
-            <StatCard label="Paused" value={c!.paused} />
-            <StatCard label="Expired" value={c!.expired} />
-            <StatCard label="Draft" value={c!.draft} />
-            <StatCard label="Archived" value={c!.archived} />
-            <StatCard
-              label="Placements on"
-              value={`${data.placements.enabled}/${data.placements.total}`}
-              href="/admin/ads/placements"
-            />
-          </div>
-
-          <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatCard
-              label="Impressions"
-              value={a!.impressions}
-              href="/admin/ads/analytics"
-            />
-            <StatCard
-              label="Clicks"
-              value={a!.clicks}
-              href="/admin/ads/analytics"
-            />
-            <StatCard
-              label="CTR"
-              value={formatCtrDisplay(a!.impressions, a!.clicks)}
-              href="/admin/ads/analytics"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-3">
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Link
+              href="/admin/ads/campaigns"
+              className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)] p-4 transition-colors hover:border-[var(--brand-muted)]"
+            >
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
+                Live
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+                {c!.live}
+              </p>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                of {c!.total} campaigns
+              </p>
+            </Link>
+            <Link
+              href="/admin/ads/campaigns"
+              className={cn(
+                "rounded-[var(--admin-radius)] border bg-[var(--admin-card)] p-4 transition-colors hover:border-[var(--brand-muted)]",
+                needsAction > 0
+                  ? "border-[var(--warning)]/35 bg-[var(--warning-soft)]"
+                  : "border-[var(--admin-border)]",
+              )}
+            >
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
+                Needs attention
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+                {needsAction}
+              </p>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                draft / paused / expired
+              </p>
+            </Link>
             <Link
               href="/admin/ads/placements"
+              className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)] p-4 transition-colors hover:border-[var(--brand-muted)]"
+            >
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
+                Placements on
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+                {data.placements.enabled}/{data.placements.total}
+              </p>
+            </Link>
+            <Link
+              href="/admin/ads/analytics"
+              className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)] p-4 transition-colors hover:border-[var(--brand-muted)]"
+            >
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
+                Promo CTR
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--ink)]">
+                {formatCtrDisplay(a!.impressions, a!.clicks)}
+              </p>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                {a!.impressions.toLocaleString("en-IN")} imp ·{" "}
+                {a!.clicks.toLocaleString("en-IN")} clicks
+              </p>
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5">
+            <Link href="/admin/ads/campaigns" className={cn(buttonVariants())}>
+              View campaigns
+            </Link>
+            <Link
+              href="/admin/ads/campaigns/new"
               className={cn(buttonVariants({ variant: "secondary" }))}
+            >
+              New campaign
+            </Link>
+            <Link
+              href="/admin/ads/placements"
+              className={cn(buttonVariants({ variant: "outline" }))}
             >
               Manage placements
             </Link>
             <Link
-              href="/admin/ads/campaigns"
-              className={cn(buttonVariants())}
-            >
-              View campaigns
-            </Link>
-            <Link
               href="/admin/ads/analytics"
-              className={cn(buttonVariants({ variant: "secondary" }))}
+              className={cn(buttonVariants({ variant: "outline" }))}
             >
-              Analytics
+              Promo performance
             </Link>
           </div>
-        </>
+        </div>
       ) : null}
     </AdminPage>
   );

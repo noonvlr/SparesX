@@ -108,6 +108,13 @@ export function AdminIcon({
           <path {...stroke} d="M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-3" />
         </Svg>
       );
+    case "analytics":
+      return (
+        <Svg className={className}>
+          <path {...stroke} d="M3 3v18h18" />
+          <path {...stroke} d="M7 14l4-4 3 3 5-6" />
+        </Svg>
+      );
     case "settings":
       return (
         <Svg className={className}>

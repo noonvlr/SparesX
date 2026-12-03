@@ -42,7 +42,7 @@ function DeviceManagementContent() {
         description="Types, brands, models, and parts. Select a node to edit; use bulk import below for CSV/JSON."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
+      <div className="grid gap-4 lg:grid-cols-[2fr_3fr] lg:gap-6">
         <DeviceHierarchyTree
           nodes={hierarchy.nodes}
           selected={hierarchy.selected}

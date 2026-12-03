@@ -191,38 +191,41 @@ export default function AdminCategoriesPage() {
   return (
     <AdminPage>
       <AdminPageHeader
-        title="Manage Categories"
-        description="Add, edit, or remove categories for the homepage"
+        title="Categories"
+        description="Homepage category chips and browse labels."
         actions={
-          <>
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
+              size="sm"
               onClick={handleReconcile}
               loading={reconciling}
             >
               Clean duplicates
             </Button>
-            <Button onClick={handleAddNew}>+ Add Category</Button>
-          </>
+            <Button size="sm" onClick={handleAddNew}>
+              + Add category
+            </Button>
+          </div>
         }
       />
 
       {error && (
-        <Alert tone="danger" className="mb-6">
+        <Alert tone="danger" className="mb-4">
           {error}
         </Alert>
       )}
 
       {success && (
-        <Alert tone="success" className="mb-6">
+        <Alert tone="success" className="mb-4">
           {success}
         </Alert>
       )}
 
       {showForm && (
-        <Card padding="lg" className="mb-8">
-          <h2 className="text-xl font-bold text-[var(--ink)] mb-6">
-            {editingCategory ? "Edit Category" : "Add New Category"}
+        <Card padding="md" className="mb-6">
+          <h2 className="text-base font-semibold text-[var(--ink)] mb-4">
+            {editingCategory ? "Edit category" : "Add category"}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -331,65 +334,69 @@ export default function AdminCategoriesPage() {
           />
         </Card>
       ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH>Icon</TH>
-              <TH>Name</TH>
-              <TH>Slug</TH>
-              <TH>Order</TH>
-              <TH>Status</TH>
-              <TH className="text-right">Actions</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {categories.map((category) => (
-              <TR key={category._id}>
-                <TD>
-                  <span className="text-3xl">{category.icon}</span>
-                </TD>
-                <TD>
-                  <div className="font-semibold text-[var(--ink)]">
-                    {category.name}
-                  </div>
-                  {category.description && (
-                    <div className="text-sm text-[var(--muted)] mt-1">
-                      {category.description}
-                    </div>
-                  )}
-                </TD>
-                <TD>
-                  <code className="bg-[var(--surface-3)] px-2 py-1 rounded text-sm">
-                    {category.slug}
-                  </code>
-                </TD>
-                <TD className="text-[var(--ink-secondary)]">{category.order}</TD>
-                <TD>
-                  <Badge tone={category.isActive ? "success" : "neutral"}>
-                    {category.isActive ? "Active" : "Inactive"}
-                  </Badge>
-                </TD>
-                <TD className="text-right space-x-2">
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => handleEdit(category)}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => handleDelete(category._id)}
-                    className="text-[var(--danger)]"
-                  >
-                    Delete
-                  </Button>
-                </TD>
+        <div className="overflow-x-auto rounded-[var(--admin-radius)] border border-[var(--admin-border)]">
+          <Table className="border-0 rounded-none">
+            <THead>
+              <TR>
+                <TH>Icon</TH>
+                <TH>Name</TH>
+                <TH>Slug</TH>
+                <TH>Order</TH>
+                <TH>Status</TH>
+                <TH className="text-right">Actions</TH>
               </TR>
-            ))}
-          </TBody>
-        </Table>
+            </THead>
+            <TBody>
+              {categories.map((category) => (
+                <TR key={category._id}>
+                  <TD>
+                    <span className="text-2xl">{category.icon}</span>
+                  </TD>
+                  <TD>
+                    <div className="font-semibold text-[var(--ink)]">
+                      {category.name}
+                    </div>
+                    {category.description && (
+                      <div className="text-sm text-[var(--muted)] mt-1 line-clamp-2">
+                        {category.description}
+                      </div>
+                    )}
+                  </TD>
+                  <TD>
+                    <code className="bg-[var(--surface-3)] px-2 py-1 rounded text-sm">
+                      {category.slug}
+                    </code>
+                  </TD>
+                  <TD className="text-[var(--ink-secondary)]">
+                    {category.order}
+                  </TD>
+                  <TD>
+                    <Badge tone={category.isActive ? "success" : "neutral"}>
+                      {category.isActive ? "Active" : "Inactive"}
+                    </Badge>
+                  </TD>
+                  <TD className="text-right whitespace-nowrap space-x-2">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      onClick={() => handleEdit(category)}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      onClick={() => handleDelete(category._id)}
+                      className="text-[var(--danger)]"
+                    >
+                      Delete
+                    </Button>
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </div>
       )}
     </AdminPage>
   );
