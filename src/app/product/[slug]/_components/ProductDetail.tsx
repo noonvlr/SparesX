@@ -31,6 +31,7 @@ import {
 } from "@/lib/seo/productMeta";
 import { partsPath, productPath } from "@/lib/seo/site";
 import { authFetch, getCachedUserId, isLoggedInClient, resolveSessionUserId } from "@/lib/auth/clientAuth";
+import { trackFpEvent } from "@/components/analytics/fpTracker";
 
 interface Seller {
   _id?: string;
@@ -145,6 +146,19 @@ export default function ProductDetail({
         ? Number(initialProduct.technician.ratingCount || 0)
         : 0,
   });
+
+  useEffect(() => {
+    const id = String(initialProduct._id || "");
+    if (!id) return;
+    trackFpEvent("product_view", {
+      entityId: id,
+      meta: {
+        brand: initialProduct.brand,
+        partType: initialProduct.partType || initialProduct.category,
+      },
+      dedupe: `pv:${id}`,
+    });
+  }, [initialProduct._id, initialProduct.brand, initialProduct.partType, initialProduct.category]);
 
   useEffect(() => {
     let cancelled = false;
@@ -318,6 +332,14 @@ export default function ProductDetail({
       alert("Seller is not available for chat.");
       return;
     }
+    trackFpEvent("product_message_click", {
+      entityId: product._id,
+      meta: { surface: "pdp" },
+    });
+    trackFpEvent("product_contact_click", {
+      entityId: product._id,
+      meta: { surface: "pdp", channel: "message" },
+    });
     openChatUi({
       peerId: sellerId,
       productId: product._id,
@@ -331,6 +353,15 @@ export default function ProductDetail({
       showToast("Seller is not available", "error");
       return;
     }
+
+    trackFpEvent("product_whatsapp_click", {
+      entityId: product._id,
+      meta: { surface: "pdp" },
+    });
+    trackFpEvent("product_contact_click", {
+      entityId: product._id,
+      meta: { surface: "pdp", channel: "whatsapp" },
+    });
 
     if (waConnect?.unlocked && waConnect.whatsappUrl) {
       window.open(waConnect.whatsappUrl, "_blank", "noopener,noreferrer");

@@ -177,6 +177,15 @@ export function ProductSearchBar({
     const next = params.toString();
     const current = searchParams.toString();
     if (next !== current) {
+      if (search.length >= 2) {
+        void import("@/components/analytics/fpTracker").then(({ trackFpEvent }) => {
+          trackFpEvent("search_performed", {
+            path: "/products",
+            meta: { q: search },
+            dedupe: `search:${search.toLowerCase()}`,
+          });
+        });
+      }
       router.push(next ? `/products?${next}` : "/products");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: push only when debounced search changes

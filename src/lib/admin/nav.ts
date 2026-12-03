@@ -174,6 +174,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: "reports",
       },
       {
+        href: "/admin/analytics",
+        label: "Analytics",
+        desc: "Marketplace traffic and engagement",
+        icon: "reports",
+      },
+      {
         href: "/admin/site-settings",
         label: "Site settings",
         desc: "SMS, OTP, and email credentials",
@@ -219,6 +225,12 @@ export function isAdminNavActive(pathname: string, href: string): boolean {
   }
   if (href === "/admin/ads") {
     return pathname === "/admin/ads" || pathname.startsWith("/admin/ads/");
+  }
+  if (href === "/admin/analytics") {
+    return (
+      pathname === "/admin/analytics" ||
+      pathname.startsWith("/admin/analytics/")
+    );
   }
   if (href === "/admin/broadcast") {
     return (

@@ -61,6 +61,21 @@ export async function DELETE(
       productId,
     });
 
+    if (result.deletedCount) {
+      try {
+        const { trackServerEvent, fpIdentityFromRequest } = await import(
+          "@/lib/fp-analytics/serverTrack"
+        );
+        void trackServerEvent("product_unfavourite", {
+          ...fpIdentityFromRequest(req),
+          userId: auth.id,
+          entityId: String(productId),
+        });
+      } catch {
+        // ignore analytics failures
+      }
+    }
+
     return NextResponse.json(
       {
         message: result.deletedCount ? "Removed from saved" : "Not saved",

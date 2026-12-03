@@ -16,6 +16,15 @@ import {
   type ShareIntent,
   type ShareableListing,
 } from "@/lib/share/listingShare";
+import { trackFpEvent } from "@/components/analytics/fpTracker";
+
+function trackShare(productId: unknown, method: string) {
+  if (productId == null || productId === "") return;
+  trackFpEvent("product_share", {
+    entityId: String(productId),
+    meta: { method },
+  });
+}
 
 function openShareWindow(href: string) {
   window.open(href, "_blank", "noopener,noreferrer");
@@ -47,17 +56,20 @@ function ShareGrid({
           text: share.text,
           url: share.url,
         });
+        trackShare(product._id, "native");
         return;
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
       }
     }
     const ok = await copyText(share.message);
+    if (ok) trackShare(product._id, "copy_message");
     showToast(ok ? "Share message copied" : "Could not copy", ok ? "success" : "error");
   }
 
   async function copyLink() {
     const ok = await copyText(share.url);
+    if (ok) trackShare(product._id, "copy_link");
     showToast(ok ? "Link copied" : "Could not copy link", ok ? "success" : "error");
   }
 
@@ -86,31 +98,46 @@ function ShareGrid({
     {
       key: "whatsapp",
       label: "WhatsApp",
-      onClick: () => openShareWindow(whatsappShareUrl(share.message)),
+      onClick: () => {
+        trackShare(product._id, "whatsapp");
+        openShareWindow(whatsappShareUrl(share.message));
+      },
       className: "bg-[#25D366]/15 text-[#128C7E] hover:bg-[#25D366]/25",
     },
     {
       key: "facebook",
       label: "Facebook",
-      onClick: () => openShareWindow(facebookShareUrl(share.url)),
+      onClick: () => {
+        trackShare(product._id, "facebook");
+        openShareWindow(facebookShareUrl(share.url));
+      },
       className: "bg-[#1877F2]/10 text-[#1877F2] hover:bg-[#1877F2]/20",
     },
     {
       key: "instagram",
       label: "Instagram",
-      onClick: () => void instagramShare(),
+      onClick: () => {
+        trackShare(product._id, "instagram");
+        void instagramShare();
+      },
       className: "bg-[#E1306C]/10 text-[#C13584] hover:bg-[#E1306C]/20",
     },
     {
       key: "telegram",
       label: "Telegram",
-      onClick: () => openShareWindow(telegramShareUrl(share.url, share.text)),
+      onClick: () => {
+        trackShare(product._id, "telegram");
+        openShareWindow(telegramShareUrl(share.url, share.text));
+      },
       className: "bg-[#229ED9]/10 text-[#229ED9] hover:bg-[#229ED9]/20",
     },
     {
       key: "x",
       label: "X",
-      onClick: () => openShareWindow(xShareUrl(share.url, share.text)),
+      onClick: () => {
+        trackShare(product._id, "x");
+        openShareWindow(xShareUrl(share.url, share.text));
+      },
       className: "bg-[var(--surface-3)] text-[var(--ink)] hover:bg-[var(--surface-hover)]",
     },
     {

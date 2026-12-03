@@ -136,6 +136,19 @@ export async function POST(req: NextRequest) {
       productId,
     });
 
+    try {
+      const { trackServerEvent, fpIdentityFromRequest } = await import(
+        "@/lib/fp-analytics/serverTrack"
+      );
+      void trackServerEvent("product_favourite", {
+        ...fpIdentityFromRequest(req),
+        userId: auth.id,
+        entityId: String(productId),
+      });
+    } catch {
+      // ignore analytics failures
+    }
+
     return NextResponse.json(
       {
         message: "Saved for later",

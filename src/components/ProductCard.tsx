@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   AuthPromptSheet,
@@ -22,6 +22,7 @@ import {
 import { productPath } from "@/lib/seo/site";
 import { authFetch, getCachedUserId } from "@/lib/auth/clientAuth";
 import { ShareListingButton } from "@/components/ShareListing";
+import { useProductImpression } from "@/components/analytics/ProductImpressionObserver";
 
 export interface ProductCardData {
   _id: string;
@@ -61,6 +62,8 @@ export default function ProductCard({
   onRemove,
   removing = false,
   priority = false,
+  list = "grid",
+  position,
 }: {
   product: ProductCardData;
   rotateOnHover?: boolean;
@@ -68,6 +71,9 @@ export default function ProductCard({
   removing?: boolean;
   /** Set on the first row of a grid so the LCP image isn't lazy-loaded. */
   priority?: boolean;
+  /** Discovery context for impression analytics. */
+  list?: string;
+  position?: number;
 }) {
   const router = useRouter();
   const images = (product.images || []).filter(Boolean);
@@ -81,6 +87,7 @@ export default function ProductCard({
   );
   const contact = useContactFlow(product._id);
   const detailPath = productPath(product);
+  const impressionRef = useProductImpression(product._id, list, position);
 
   useEffect(() => {
     const userId = getCachedUserId();
@@ -150,6 +157,7 @@ export default function ProductCard({
   return (
     <>
       <article
+        ref={impressionRef as RefCallback<HTMLElement>}
         className="group relative flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-md)] origin-top scale-[0.92] sm:scale-[0.95] card-hover"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => {

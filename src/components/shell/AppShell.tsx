@@ -13,6 +13,7 @@ import { ThemeToggle, ThemeCycleButton } from "@/components/theme/ThemeToggle";
 import { cn } from "@/lib/ui/cn";
 import { useShellAuth } from "./useShellAuth";
 import VisitBeacon from "@/components/analytics/VisitBeacon";
+import FpAnalyticsProvider from "@/components/analytics/FpAnalyticsProvider";
 import { InstallAppBanner, InstallAppDesktopButton, InstallAppGuide, InstallAppMenuItem } from "@/components/pwa/InstallAppOption";
 import {
   ADMIN_NAV_GROUPS,
@@ -465,6 +466,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col min-h-0">
       <VisitBeacon />
+      <FpAnalyticsProvider />
       {!hideShell && <InstallAppBanner />}
       {!hideShell && <InstallAppGuide />}
       {hideShell && (

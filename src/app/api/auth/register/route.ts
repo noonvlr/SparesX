@@ -98,6 +98,20 @@ export async function POST(req: NextRequest) {
       authProvider: "local",
     });
 
+    try {
+      const { trackServerEvent, fpIdentityFromRequest } = await import(
+        "@/lib/fp-analytics/serverTrack"
+      );
+      const id = fpIdentityFromRequest(req);
+      void trackServerEvent("registration_completed", {
+        visitorId: id.visitorId,
+        sessionId: id.sessionId,
+        meta: { role: "technician", authProvider: "local" },
+      });
+    } catch {
+      // analytics must never block registration
+    }
+
     return NextResponse.json(
       { message: "Registration successful" },
       { status: 201 },

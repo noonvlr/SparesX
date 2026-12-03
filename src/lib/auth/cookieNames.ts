@@ -10,3 +10,5 @@ export const REFRESH_COOKIE = "sparesx_refresh";
 export const VISIT_ID_COOKIE = "sparesx_vid";
 /** UTC day (YYYY-MM-DD) this browser was last counted. */
 export const VISIT_DAY_COOKIE = "sparesx_vday";
+/** Rolling 30-minute analytics session id (httpOnly). */
+export const SESSION_ANALYTICS_COOKIE = "sparesx_asid";

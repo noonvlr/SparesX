@@ -7,6 +7,7 @@ import { showToast } from "@/components/ToastHost";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { authFetch, isLoggedInClient } from "@/lib/auth/clientAuth";
+import { trackFpEvent } from "@/components/analytics/fpTracker";
 
 export type WaState = {
   status: string;
@@ -59,7 +60,17 @@ export function ContactSheet({
           <Button
             type="button"
             disabled={waActionLoading || !waState || !waReady}
-            onClick={onWhatsApp}
+            onClick={() => {
+              trackFpEvent("product_whatsapp_click", {
+                entityId: productId,
+                meta: { surface: "contact_sheet" },
+              });
+              trackFpEvent("product_contact_click", {
+                entityId: productId,
+                meta: { surface: "contact_sheet", channel: "whatsapp" },
+              });
+              onWhatsApp();
+            }}
             className="w-full !bg-[#25D366] hover:!bg-[#1ebe57]"
           >
             {waLabel}
@@ -78,6 +89,14 @@ export function ContactSheet({
             className="w-full"
             onClick={() => {
               if (!sellerId) return;
+              trackFpEvent("product_message_click", {
+                entityId: productId,
+                meta: { surface: "contact_sheet" },
+              });
+              trackFpEvent("product_contact_click", {
+                entityId: productId,
+                meta: { surface: "contact_sheet", channel: "message" },
+              });
               onClose();
               openChatUi({ peerId: sellerId, productId });
             }}
