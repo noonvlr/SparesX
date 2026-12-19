@@ -20,6 +20,31 @@ function startOfUtcDay(d = new Date()) {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 
+function toObjectId(value: unknown) {
+  if (typeof value !== "string" || !mongoose.Types.ObjectId.isValid(value)) {
+    return value;
+  }
+  return new mongoose.Types.ObjectId(value);
+}
+
+function castSupportMatch(query: Record<string, unknown>) {
+  const match: Record<string, unknown> = { ...query };
+  if (match.assignedTo !== undefined) {
+    match.assignedTo = toObjectId(match.assignedTo);
+  }
+  if (Array.isArray(match.$or)) {
+    match.$or = match.$or.map((clause) => {
+      if (!clause || typeof clause !== "object") return clause;
+      const next = { ...(clause as Record<string, unknown>) };
+      for (const key of ["_id", "user", "product", "reportedUser", "assignedTo"]) {
+        if (next[key] !== undefined) next[key] = toObjectId(next[key]);
+      }
+      return next;
+    });
+  }
+  return match;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const admin = await requireAdmin(req);
@@ -112,6 +137,64 @@ export async function GET(req: NextRequest) {
     }
 
     const todayStart = startOfUtcDay();
+    const ticketQuery = SupportRequest.find(query)
+      .populate("user", "name email profilePicture role isBlocked")
+      .populate("reportedUser", "name email mobile isBlocked")
+      .populate("product", "name status slug")
+      .populate("assignedTo", "name email");
+
+    const rankedTickets =
+      sort === "unresolved" || sort === "priority"
+        ? SupportRequest.aggregate([
+            { $match: castSupportMatch(query) },
+            {
+              $addFields: {
+                _statusRank: {
+                  $switch: {
+                    branches: [
+                      { case: { $eq: ["$status", "open"] }, then: 0 },
+                      { case: { $eq: ["$status", "in_progress"] }, then: 1 },
+                      { case: { $eq: ["$status", "waiting_user"] }, then: 2 },
+                      { case: { $eq: ["$status", "resolved"] }, then: 3 },
+                      { case: { $eq: ["$status", "closed"] }, then: 4 },
+                    ],
+                    default: 9,
+                  },
+                },
+                _priorityRank: {
+                  $switch: {
+                    branches: [
+                      { case: { $eq: ["$priority", "high"] }, then: 0 },
+                      { case: { $eq: ["$priority", "normal"] }, then: 1 },
+                      { case: { $eq: ["$priority", "low"] }, then: 2 },
+                    ],
+                    default: 3,
+                  },
+                },
+              },
+            },
+            {
+              $sort:
+                sort === "priority"
+                  ? { _priorityRank: 1, adminUnread: -1, createdAt: -1 }
+                  : { _statusRank: 1, adminUnread: -1, createdAt: -1 },
+            },
+            { $skip: (page - 1) * limit },
+            { $limit: limit },
+          ]).then((rows) =>
+            SupportRequest.populate(rows, [
+              { path: "user", select: "name email profilePicture role isBlocked" },
+              { path: "reportedUser", select: "name email mobile isBlocked" },
+              { path: "product", select: "name status slug" },
+              { path: "assignedTo", select: "name email" },
+            ]),
+          )
+        : ticketQuery
+            .sort(sortSpec)
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean();
+
     const [
       tickets,
       total,
@@ -121,15 +204,7 @@ export async function GET(req: NextRequest) {
       highPriorityCount,
       resolvedToday,
     ] = await Promise.all([
-      SupportRequest.find(query)
-        .populate("user", "name email profilePicture role isBlocked")
-        .populate("reportedUser", "name email mobile isBlocked")
-        .populate("product", "name status slug")
-        .populate("assignedTo", "name email")
-        .sort(sortSpec)
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
+      rankedTickets,
       SupportRequest.countDocuments(query),
       SupportRequest.countDocuments({ adminUnread: { $ne: false } }),
       SupportRequest.countDocuments({ status: "open" }),

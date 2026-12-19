@@ -14,12 +14,14 @@ interface UserDetailsModalProps {
   user: AdminUser;
   onClose: () => void;
   onUpdate: (user: AdminUser) => void;
+  onDeleted?: () => void;
 }
 
 export default function UserDetailsModal({
   user,
   onClose,
   onUpdate,
+  onDeleted,
 }: UserDetailsModalProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -35,8 +37,8 @@ export default function UserDetailsModal({
   const [editData, setEditData] = useState({
     name: user.name,
     email: user.email,
-    mobile: user.mobile,
-    countryCode: user.countryCode,
+    mobile: user.mobile || "",
+    countryCode: user.countryCode || "+91",
     address: user.address,
     pinCode: user.pinCode,
     city: user.city,
@@ -576,7 +578,7 @@ export default function UserDetailsModal({
                   onClick={async () => {
                     if (
                       confirm(
-                        "Reset this user's password? They will receive an email with a reset link.",
+                        "Reset this user's password? They will receive an email with a one-time code.",
                       )
                     ) {
                       setLoading(true);
@@ -590,10 +592,16 @@ export default function UserDetailsModal({
                           },
                         );
                         const data = await res.json();
-                        if (res.ok) {
-                          setSuccess("Password reset email sent successfully");
+                        if (res.ok && data.emailSent !== false) {
+                          setSuccess(
+                            data.message ||
+                              "Password reset code sent to the user's email",
+                          );
                         } else {
-                          setError(data.message || "Failed to reset password");
+                          setError(
+                            data.message ||
+                              "Password reset code was created, but the email did not send",
+                          );
                         }
                       } catch (err) {
                         setError("Error resetting password");
@@ -627,7 +635,8 @@ export default function UserDetailsModal({
                         const data = await res.json();
                         if (res.ok) {
                           setSuccess("User deleted successfully");
-                          setTimeout(() => onClose(), 1500);
+                          if (onDeleted) onDeleted();
+                          else setTimeout(() => onClose(), 1500);
                         } else {
                           setError(data.message || "Failed to delete user");
                         }
@@ -760,22 +769,18 @@ export default function UserDetailsModal({
                       className="w-full px-4 py-2.5 border border-[var(--border-strong)] rounded-[var(--radius-lg)] focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent"
                     >
                       <option value="+91">🇮🇳 +91</option>
-                      <option value="+1">🇺🇸 +1</option>
-                      <option value="+44">🇬🇧 +44</option>
-                      <option value="+61">🇦🇺 +61</option>
                     </select>
                   </div>
                   <div className="col-span-2">
                     <label className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
-                      Mobile Number <span className="text-[var(--danger)]">*</span>
+                      Mobile Number
                     </label>
                     <input
                       type="tel"
                       name="mobile"
-                      value={editData.mobile}
+                      value={editData.mobile || ""}
                       onChange={handleChange}
                       maxLength={10}
-                      required
                       className="w-full px-4 py-2.5 border border-[var(--border-strong)] rounded-[var(--radius-lg)] focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent"
                     />
                   </div>
@@ -784,15 +789,14 @@ export default function UserDetailsModal({
                 {/* WhatsApp Number */}
                 <div>
                   <label className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
-                    WhatsApp Number <span className="text-[var(--danger)]">*</span>
+                    WhatsApp Number
                   </label>
                   <input
                     type="tel"
                     name="whatsappNumber"
-                    value={editData.whatsappNumber}
+                    value={editData.whatsappNumber || ""}
                     onChange={handleChange}
                     maxLength={10}
-                    required
                     className="w-full px-4 py-2.5 border border-[var(--border-strong)] rounded-[var(--radius-lg)] focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent"
                   />
                 </div>
@@ -819,14 +823,13 @@ export default function UserDetailsModal({
                 {/* Address */}
                 <div>
                   <label className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
-                    Address <span className="text-[var(--danger)]">*</span>
+                    Address
                   </label>
                   <textarea
                     name="address"
-                    value={editData.address}
+                    value={editData.address || ""}
                     onChange={handleChange}
                     rows={3}
-                    required
                     className="w-full px-4 py-2.5 border border-[var(--border-strong)] rounded-[var(--radius-lg)] focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent"
                   />
                 </div>
@@ -835,41 +838,38 @@ export default function UserDetailsModal({
                 <div className="grid grid-cols-3 gap-3">
                   <div>
                     <label className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
-                      PIN Code <span className="text-[var(--danger)]">*</span>
+                      PIN Code
                     </label>
                     <input
                       type="text"
                       name="pinCode"
-                      value={editData.pinCode}
+                      value={editData.pinCode || ""}
                       onChange={handleChange}
                       maxLength={6}
-                      required
                       className="w-full px-4 py-2.5 border border-[var(--border-strong)] rounded-[var(--radius-lg)] focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
-                      City <span className="text-[var(--danger)]">*</span>
+                      City
                     </label>
                     <input
                       type="text"
                       name="city"
-                      value={editData.city}
+                      value={editData.city || ""}
                       onChange={handleChange}
-                      required
                       className="w-full px-4 py-2.5 border border-[var(--border-strong)] rounded-[var(--radius-lg)] focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
-                      State <span className="text-[var(--danger)]">*</span>
+                      State
                     </label>
                     <input
                       type="text"
                       name="state"
-                      value={editData.state}
+                      value={editData.state || ""}
                       onChange={handleChange}
-                      required
                       className="w-full px-4 py-2.5 border border-[var(--border-strong)] rounded-[var(--radius-lg)] focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent"
                     />
                   </div>

@@ -45,7 +45,7 @@ export function AdminMobileCardList({
   return (
     <ul
       className={cn(
-        "divide-y divide-[var(--divider)] overflow-hidden rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)]",
+        "divide-y divide-[var(--divider)] overflow-visible rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-card)]",
         className,
       )}
     >

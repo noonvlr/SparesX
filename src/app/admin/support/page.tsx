@@ -84,6 +84,7 @@ type TicketRow = {
 export default function AdminSupportPage() {
   const [tickets, setTickets] = useState<TicketRow[]>([]);
   const [status, setStatus] = useState("all");
+  const [filtersReady, setFiltersReady] = useState(false);
   const [targetType, setTargetType] = useState("all");
   const [priority, setPriority] = useState("all");
   const [sort, setSort] = useState("unresolved");
@@ -145,10 +146,19 @@ export default function AdminSupportPage() {
   };
 
   useEffect(() => {
+    const next = new URLSearchParams(window.location.search).get("status");
+    if (next && STATUS_OPTIONS.some((opt) => opt.value === next)) {
+      setStatus(next);
+    }
+    setFiltersReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!filtersReady) return;
     setPage(1);
     void load(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, targetType, priority, sort, q]);
+  }, [status, targetType, priority, sort, q, filtersReady]);
 
   if (error && !tickets.length && !loading) {
     return (

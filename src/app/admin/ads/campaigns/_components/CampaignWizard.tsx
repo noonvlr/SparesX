@@ -104,6 +104,15 @@ export default function CampaignWizard({
   });
   const [uploading, setUploading] = useState<string | null>(null);
 
+  useEffect(() => {
+    const stepParam = Number(
+      new URLSearchParams(window.location.search).get("step"),
+    );
+    if (Number.isInteger(stepParam) && stepParam >= 1 && stepParam <= 4) {
+      setStep(stepParam);
+    }
+  }, [initialId]);
+
   const loadCampaign = useCallback(async (id: string) => {
     const res = await authFetch(`/api/admin/ads/campaigns/${id}`);
     const json = await res.json().catch(() => ({}));
@@ -175,7 +184,7 @@ export default function CampaignWizard({
       const id = json.campaign.id as string;
       setCampaignId(id);
       setCampaign(json.campaign);
-      router.replace(`/admin/ads/campaigns/${id}`);
+      router.replace(`/admin/ads/campaigns/${id}?step=1`);
       setStep(1);
       setSuccess("Draft saved.");
     } catch (err) {

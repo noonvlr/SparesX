@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/Alert";
 import { Badge, EmptyState } from "@/components/ui/Card";
@@ -501,6 +501,9 @@ export function ProductsPanel({ preset }: Props) {
   const [sort, setSort] = useState("views");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
+  useEffect(() => {
+    setPage(1);
+  }, [preset]);
   const { data, loading, error, reload } = useAnalytics<ProductsData>(
     "/api/admin/analytics/products",
     { preset, sort, order, page, limit: 20 },

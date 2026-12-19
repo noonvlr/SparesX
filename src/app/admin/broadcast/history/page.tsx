@@ -131,7 +131,9 @@ export default function BroadcastHistoryPage() {
                         href={`/admin/broadcast/history/${r._id}`}
                         className="text-[var(--brand)] font-medium hover:underline"
                       >
-                        {new Date(r.createdAt).toLocaleString("en-IN")}
+                        {new Date(r.createdAt).toLocaleString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                        })}
                       </Link>
                     </TD>
                     <TD>{r.admin?.name || "Admin"}</TD>

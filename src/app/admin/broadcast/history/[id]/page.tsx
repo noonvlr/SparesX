@@ -36,6 +36,9 @@ type Detail = {
     completedAt: string | null;
     admin: { name: string; email: string } | null;
   };
+  recipientPage?: number;
+  recipientPages?: number;
+  recipientTotal?: number;
   recipients: Array<{
     _id: string;
     status: string;
@@ -57,19 +60,49 @@ export default function BroadcastDetailPage() {
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [resuming, setResuming] = useState(false);
 
-  useEffect(() => {
+  async function load(nextPage = page) {
     if (!id) return;
     setLoading(true);
-    authFetch(`/api/admin/broadcast/history/${id}`)
-      .then(async (res) => {
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.message || "Not found");
-        setData(json);
-      })
-      .catch((e: Error) => setError(e.message || "Failed to load"))
-      .finally(() => setLoading(false));
+    try {
+      const res = await authFetch(
+        `/api/admin/broadcast/history/${id}?page=${nextPage}&limit=50`,
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || "Not found");
+      setData(json);
+      setPage(json.recipientPage || nextPage);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function resume() {
+    setResuming(true);
+    try {
+      const res = await authFetch(
+        `/api/admin/broadcast/history/${id}/resume`,
+        { method: "POST" },
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || "Resume failed");
+      await load(page);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Resume failed");
+    } finally {
+      setResuming(false);
+    }
+  }
 
   return (
     <AdminPage>
@@ -108,7 +141,9 @@ export default function BroadcastDetailPage() {
             <div className="flex flex-wrap items-center gap-2 mb-3">
               <Badge tone="neutral">{data.broadcast.status}</Badge>
               <span className="text-sm text-[var(--muted)]">
-                {new Date(data.broadcast.createdAt).toLocaleString("en-IN")}
+                {new Date(data.broadcast.createdAt).toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                })}
               </span>
               <span className="text-sm text-[var(--muted)]">
                 by {data.broadcast.admin?.name || "Admin"}
@@ -141,6 +176,19 @@ export default function BroadcastDetailPage() {
             <p className="whitespace-pre-wrap rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface-2)] p-3 text-sm">
               {data.broadcast.text}
             </p>
+            {data.broadcast.status === "processing" ||
+            data.broadcast.status === "partial" ||
+            data.broadcast.status === "failed" ? (
+              <Button
+                type="button"
+                size="sm"
+                className="mb-3"
+                loading={resuming}
+                onClick={() => void resume()}
+              >
+                Resume remaining sends
+              </Button>
+            ) : null}
             {data.broadcast.errorSummary?.length ? (
               <Alert tone="warning" className="mt-3">
                 {data.broadcast.errorSummary.join(" · ")}
@@ -150,7 +198,7 @@ export default function BroadcastDetailPage() {
 
           <Card padding="md">
             <h2 className="font-semibold text-[var(--ink)] mb-3">
-              Recipients (up to 100 shown)
+              Recipients ({data.recipientTotal ?? data.recipients.length})
             </h2>
             <Table>
               <THead>
@@ -187,7 +235,9 @@ export default function BroadcastDetailPage() {
                     </TD>
                     <TD>
                       {r.sentAt
-                        ? new Date(r.sentAt).toLocaleString("en-IN")
+                        ? new Date(r.sentAt).toLocaleString("en-IN", {
+                            timeZone: "Asia/Kolkata",
+                          })
                         : "—"}
                     </TD>
                     <TD className="max-w-[200px] text-xs text-[var(--muted)]">
@@ -197,6 +247,33 @@ export default function BroadcastDetailPage() {
                 ))}
               </TBody>
             </Table>
+            {(data.recipientPages || 1) > 1 ? (
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <p className="text-sm text-[var(--muted)]">
+                  Page {page} of {data.recipientPages}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={page <= 1 || loading}
+                    onClick={() => void load(page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={page >= (data.recipientPages || 1) || loading}
+                    onClick={() => void load(page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </Card>
         </div>
       ) : null}

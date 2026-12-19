@@ -139,12 +139,12 @@ const guessEmoji = (value: string) => {
 };
 
 async function fetchDeviceTypes() {
-  const response = await fetch("/api/admin/device-types", {
+  const response = await authFetch("/api/admin/device-types", {
     cache: "no-store",
   });
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.error || "Failed to fetch device types");
+    throw new Error(data.message || data.error || "Failed to fetch device types");
   }
   return (data.deviceTypes || []) as DeviceType[];
 }
@@ -1022,6 +1022,56 @@ export function useDeviceHierarchy() {
           "Failed to update device",
         );
 
+        if (device.isActive === false && draftActive) {
+          const relatedBrands = brands.filter(
+            (brand) => brand.category === device.slug,
+          );
+          await Promise.all(
+            relatedBrands.map((brand) =>
+              requestJson(
+                `/api/admin/device-categories/${brand._id}`,
+                {
+                  method: "PUT",
+                  headers: {
+                    "Content-Type": "application/json",
+                    ...ensureAuthHeaders(),
+                  },
+                  body: JSON.stringify({
+                    category: brand.category,
+                    name: brand.name,
+                    slug: brand.slug,
+                    logo: brand.logo || "",
+                    models: (brand.models || []).map((model) => ({
+                      ...model,
+                      isActive: true,
+                    })),
+                    isActive: true,
+                  }),
+                },
+                "Failed to re-enable brand",
+              ),
+            ),
+          );
+          const relatedPartCategories = partCategories.filter(
+            (category) => category.deviceId === device._id,
+          );
+          await Promise.all(
+            relatedPartCategories.map((category) =>
+              requestJson(
+                `/api/device-management/part-categories/${category._id}/enable`,
+                {
+                  method: "PATCH",
+                  headers: {
+                    "Content-Type": "application/json",
+                    ...ensureAuthHeaders(),
+                  },
+                },
+                "Failed to re-enable parts category",
+              ),
+            ),
+          );
+        }
+
         await refreshData();
         addToast("Device updated successfully.", "success");
         return;
@@ -1235,6 +1285,79 @@ export function useDeviceHierarchy() {
     },
     [],
   );
+
+  const enableSelected = useCallback(async () => {
+    if (!selected) {
+      setInlineError("Select an item to enable.");
+      return;
+    }
+    setInlineError("");
+    setIsDisabling(true);
+    try {
+      if (selected.type === "brand") {
+        const brand = brands.find((item) => item._id === selected.id);
+        if (!brand) throw new Error("Selected brand not found.");
+        await requestJson(
+          `/api/admin/device-categories/${brand._id}`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              ...ensureAuthHeaders(),
+            },
+            body: JSON.stringify({
+              category: brand.category,
+              name: brand.name,
+              slug: brand.slug,
+              logo: brand.logo || "",
+              models: (brand.models || []).map((model) => ({
+                ...model,
+                isActive: true,
+              })),
+              isActive: true,
+            }),
+          },
+          "Failed to enable brand",
+        );
+        addToast("Brand enabled. Models were enabled.", "success");
+      } else if (selected.type === "model") {
+        const brand = brands.find((item) => item._id === selected.brandId);
+        if (!brand) throw new Error("Selected brand not found.");
+        const updatedModels = brand.models.map((model, index) =>
+          index === selected.modelIndex ? { ...model, isActive: true } : model,
+        );
+        await requestJson(
+          `/api/admin/device-categories/${brand._id}`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              ...ensureAuthHeaders(),
+            },
+            body: JSON.stringify({
+              category: brand.category,
+              name: brand.name,
+              slug: brand.slug,
+              logo: brand.logo || "",
+              models: updatedModels,
+              isActive: true,
+            }),
+          },
+          "Failed to enable model",
+        );
+        addToast("Model enabled.", "success");
+      } else {
+        setInlineError("This item cannot be enabled from here.");
+        return;
+      }
+      await refreshData();
+    } catch (error: any) {
+      setInlineError(error.message || "Failed to enable item.");
+      addToast("Failed to enable item.", "error");
+    } finally {
+      setIsDisabling(false);
+    }
+  }, [selected, brands, refreshData, addToast]);
 
   const enablePartCategory = useCallback(
     async (category: PartCategory) => {
@@ -1495,6 +1618,7 @@ export function useDeviceHierarchy() {
     requestDisable,
     requestDisablePartCategory,
     enablePartCategory,
+    enableSelected,
     cancelDisable,
     confirmDisable,
     disableTarget,

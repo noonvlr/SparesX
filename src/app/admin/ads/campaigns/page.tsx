@@ -61,9 +61,14 @@ export default function AdminAdsCampaignsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
 
-  const load = useCallback(async () => {
-    const params = new URLSearchParams({ limit: "50" });
+  const load = useCallback(async (nextPage = page) => {
+    const params = new URLSearchParams({
+      limit: "20",
+      page: String(nextPage),
+    });
     if (q.trim()) params.set("q", q.trim());
     if (status) params.set("status", status);
     const res = await authFetch(`/api/admin/ads/campaigns?${params}`);
@@ -71,14 +76,16 @@ export default function AdminAdsCampaignsPage() {
     if (!res.ok) throw new Error(json.message || "Failed to load campaigns");
     setCampaigns(json.campaigns || []);
     setTotal(json.total ?? 0);
-  }, [q, status]);
+    setPage(json.page || nextPage);
+    setPages(json.pages || 1);
+  }, [q, status, page]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
       try {
-        await load();
+        await load(page);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Failed to load");
@@ -90,7 +97,7 @@ export default function AdminAdsCampaignsPage() {
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [load, page]);
 
   async function runAction(
     id: string,
@@ -110,7 +117,7 @@ export default function AdminAdsCampaignsPage() {
         window.location.href = `/admin/ads/campaigns/${json.campaign.id}`;
         return;
       }
-      await load();
+      await load(page);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Action failed");
     } finally {
@@ -145,12 +152,18 @@ export default function AdminAdsCampaignsPage() {
           className="max-w-xs"
           placeholder="Search name or advertiser"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setPage(1);
+            setQ(e.target.value);
+          }}
         />
         <select
           className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
+          onChange={(e) => {
+            setPage(1);
+            setStatus(e.target.value);
+          }}
         >
           <option value="">All stored statuses</option>
           <option value="draft">Draft</option>
@@ -300,6 +313,33 @@ export default function AdminAdsCampaignsPage() {
               ))}
             </TBody>
           </Table>
+          {pages > 1 ? (
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-sm text-[var(--muted)]">
+                Page {page} of {pages}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={page >= pages || loading}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </>
       )}
     </AdminPage>

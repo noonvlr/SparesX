@@ -169,7 +169,10 @@ export default function AdminCategoriesPage() {
         method: "DELETE",
       });
 
-      if (!res.ok) throw new Error("Failed to delete category");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || data.error || "Failed to delete category");
+      }
 
       setSuccess("Category deleted successfully");
       fetchCategories();

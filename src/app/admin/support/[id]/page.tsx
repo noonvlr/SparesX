@@ -348,7 +348,7 @@ export default function AdminSupportCasePage() {
               </p>
                   {ticket.conversationId ? (
                 <Link
-                  href="/admin/chat"
+                  href={`/admin/chat?c=${encodeURIComponent(String(ticket.conversationId))}`}
                   className="text-sm font-semibold text-[var(--brand)] hover:underline"
                 >
                   Open admin chat
@@ -375,7 +375,13 @@ export default function AdminSupportCasePage() {
                 id="case-status"
                 value={ticket.status}
                 disabled={saving}
-                onChange={(e) => void patch({ status: e.target.value, markRead: true })}
+                onChange={(e) =>
+                  void patch({
+                    status: e.target.value,
+                    markRead: true,
+                    complaintUpheld: upholdComplaint,
+                  })
+                }
               >
                 {STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -457,6 +463,7 @@ export default function AdminSupportCasePage() {
                   void patch({
                     status: "resolved",
                     adminReply: reply,
+                    markRead: true,
                     complaintUpheld: upholdComplaint,
                   })
                 }
@@ -467,7 +474,14 @@ export default function AdminSupportCasePage() {
                 type="button"
                 variant="outline"
                 disabled={saving}
-                onClick={() => void patch({ status: "closed" })}
+                onClick={() =>
+                  void patch({
+                    status: "closed",
+                    adminReply: reply,
+                    markRead: true,
+                    complaintUpheld: upholdComplaint,
+                  })
+                }
               >
                 Close
               </Button>

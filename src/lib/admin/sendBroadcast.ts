@@ -86,6 +86,142 @@ function serializeBroadcast(doc: {
   };
 }
 
+async function deliverBroadcastRecipients(params: {
+  broadcast: InstanceType<typeof Broadcast>;
+  adminId: string;
+  text: string;
+  userIds: string[];
+}) {
+  const nameMap = new Map<string, string>();
+  const nameDocs = await User.find({
+    _id: { $in: params.userIds.map((id) => new Types.ObjectId(id)) },
+  })
+    .select("name")
+    .lean();
+  for (const u of nameDocs) {
+    nameMap.set(String(u._id), u.name || "there");
+  }
+
+  const errors: string[] = [];
+  const chunkSize = 8;
+
+  for (let i = 0; i < params.userIds.length; i += chunkSize) {
+    const chunk = params.userIds.slice(i, i + chunkSize);
+    const results = await Promise.allSettled(
+      chunk.map(async (peerId) => {
+        const personalized = applyMessageVariables(params.text, {
+          name: nameMap.get(peerId),
+        });
+        const conversation = await getOrCreateConversation({
+          userId: params.adminId,
+          peerId,
+          skipRateLimit: true,
+        });
+        const result = await sendMessage({
+          conversationId: String(conversation._id),
+          senderId: params.adminId,
+          type: "text",
+          text: personalized,
+          receiverOnline: false,
+          receiverViewing: false,
+          skipRateLimit: true,
+        });
+        await BroadcastRecipient.updateOne(
+          { broadcastId: params.broadcast._id, userId: peerId },
+          {
+            $set: {
+              status: "sent",
+              conversationId: conversation._id,
+              messageId: result.message._id,
+              sentAt: new Date(),
+              error: undefined,
+            },
+          },
+        );
+      }),
+    );
+
+    for (let j = 0; j < results.length; j++) {
+      const r = results[j];
+      const peerId = chunk[j];
+      if (r.status !== "fulfilled") {
+        const msg =
+          r.reason instanceof Error ? r.reason.message : "send failed";
+        if (errors.length < 8) errors.push(msg);
+        await BroadcastRecipient.updateOne(
+          { broadcastId: params.broadcast._id, userId: peerId },
+          {
+            $set: {
+              status: "failed",
+              error: String(msg).slice(0, 300),
+            },
+          },
+        );
+      }
+    }
+
+    const [sentCount, failedCount] = await Promise.all([
+      BroadcastRecipient.countDocuments({
+        broadcastId: params.broadcast._id,
+        status: "sent",
+      }),
+      BroadcastRecipient.countDocuments({
+        broadcastId: params.broadcast._id,
+        status: "failed",
+      }),
+    ]);
+    await Broadcast.updateOne(
+      { _id: params.broadcast._id },
+      { $set: { sentCount, failedCount, errorSummary: errors } },
+    );
+  }
+
+  const [sent, failed, pending] = await Promise.all([
+    BroadcastRecipient.countDocuments({
+      broadcastId: params.broadcast._id,
+      status: "sent",
+    }),
+    BroadcastRecipient.countDocuments({
+      broadcastId: params.broadcast._id,
+      status: "failed",
+    }),
+    BroadcastRecipient.countDocuments({
+      broadcastId: params.broadcast._id,
+      status: "pending",
+    }),
+  ]);
+
+  const status =
+    pending > 0
+      ? "processing"
+      : failed === 0
+        ? "completed"
+        : sent === 0
+          ? "failed"
+          : "partial";
+
+  params.broadcast.status = status;
+  params.broadcast.sentCount = sent;
+  params.broadcast.failedCount = failed;
+  params.broadcast.errorSummary = errors;
+  params.broadcast.completedAt = pending > 0 ? undefined : new Date();
+  await params.broadcast.save();
+
+  return {
+    ...serializeBroadcast(params.broadcast),
+    duplicate: false,
+    pendingCount: pending,
+    message:
+      pending > 0
+        ? `Broadcast still processing: ${pending} remaining`
+        : status === "completed"
+          ? `Sent ${sent} of ${params.broadcast.attemptedCount} messages`
+          : status === "partial"
+            ? `Partially completed: ${sent} sent, ${failed} failed`
+            : `Broadcast failed: ${failed} errors`,
+  };
+}
+
 export async function sendAdminBroadcast(params: {
   adminId: string;
   text: string;
@@ -186,109 +322,67 @@ export async function sendAdminBroadcast(params: {
     // ignore duplicate insert races
   });
 
-  const nameMap = new Map<string, string>();
-  const nameDocs = await User.find({
-    _id: { $in: audience.userIds.map((id) => new Types.ObjectId(id)) },
+  return deliverBroadcastRecipients({
+    broadcast,
+    adminId: params.adminId,
+    text: clean,
+    userIds: audience.userIds,
+  });
+}
+
+export async function resumeAdminBroadcast(params: {
+  id: string;
+  adminId: string;
+}) {
+  await connectDB();
+  if (!Types.ObjectId.isValid(params.id)) {
+    throw Object.assign(new Error("Broadcast not found"), { status: 404 });
+  }
+  const broadcast = await Broadcast.findById(params.id);
+  if (!broadcast) {
+    throw Object.assign(new Error("Broadcast not found"), { status: 404 });
+  }
+  if (broadcast.status === "cancelled") {
+    throw Object.assign(new Error("Cancelled broadcasts cannot be resumed"), {
+      status: 400,
+    });
+  }
+  if (broadcast.status === "completed") {
+    return {
+      ...serializeBroadcast(broadcast),
+      duplicate: true,
+      message: "Broadcast already completed",
+    };
+  }
+
+  const pending = await BroadcastRecipient.find({
+    broadcastId: broadcast._id,
+    status: { $in: ["pending", "failed"] },
   })
-    .select("name")
+    .select("userId")
     .lean();
-  for (const u of nameDocs) {
-    nameMap.set(String(u._id), u.name || "there");
+  const userIds = pending.map((row) => String(row.userId));
+  if (userIds.length === 0) {
+    broadcast.status = broadcast.failedCount > 0 ? "partial" : "completed";
+    broadcast.completedAt = new Date();
+    await broadcast.save();
+    return {
+      ...serializeBroadcast(broadcast),
+      duplicate: false,
+      message: "No remaining recipients to send",
+    };
   }
 
-  let sent = 0;
-  let failed = 0;
-  const errors: string[] = [];
-  const chunkSize = 8;
-
-  for (let i = 0; i < audience.userIds.length; i += chunkSize) {
-    const chunk = audience.userIds.slice(i, i + chunkSize);
-    const results = await Promise.allSettled(
-      chunk.map(async (peerId) => {
-        const personalized = applyMessageVariables(clean, {
-          name: nameMap.get(peerId),
-        });
-        const conversation = await getOrCreateConversation({
-          userId: params.adminId,
-          peerId,
-          skipRateLimit: true,
-        });
-        const result = await sendMessage({
-          conversationId: String(conversation._id),
-          senderId: params.adminId,
-          type: "text",
-          text: personalized,
-          receiverOnline: false,
-          receiverViewing: false,
-          skipRateLimit: true,
-        });
-        await BroadcastRecipient.updateOne(
-          { broadcastId: broadcast._id, userId: peerId },
-          {
-            $set: {
-              status: "sent",
-              conversationId: conversation._id,
-              messageId: result.message._id,
-              sentAt: new Date(),
-              error: undefined,
-            },
-          },
-        );
-      }),
-    );
-
-    for (let j = 0; j < results.length; j++) {
-      const r = results[j];
-      const peerId = chunk[j];
-      if (r.status === "fulfilled") {
-        sent += 1;
-      } else {
-        failed += 1;
-        const msg =
-          r.reason instanceof Error ? r.reason.message : "send failed";
-        if (errors.length < 8) errors.push(msg);
-        await BroadcastRecipient.updateOne(
-          { broadcastId: broadcast._id, userId: peerId },
-          {
-            $set: {
-              status: "failed",
-              error: String(msg).slice(0, 300),
-            },
-          },
-        );
-      }
-    }
-
-    await Broadcast.updateOne(
-      { _id: broadcast._id },
-      { $set: { sentCount: sent, failedCount: failed, errorSummary: errors } },
-    );
-  }
-
-  const status =
-    failed === 0
-      ? "completed"
-      : sent === 0
-        ? "failed"
-        : "partial";
-
-  broadcast.status = status;
-  broadcast.sentCount = sent;
-  broadcast.failedCount = failed;
-  broadcast.errorSummary = errors;
-  broadcast.completedAt = new Date();
+  broadcast.status = "processing";
+  broadcast.completedAt = undefined;
   await broadcast.save();
 
-  return {
-    ...serializeBroadcast(broadcast),
-    duplicate: false,
-    message:
-      status === "completed"
-        ? `Sent ${sent} of ${audience.userIds.length} messages`
-        : status === "partial"
-          ? `Partially completed: ${sent} sent, ${failed} failed`
-          : `Broadcast failed: ${failed} errors`,
-  };
+  return deliverBroadcastRecipients({
+    broadcast,
+    adminId: params.adminId,
+    text: broadcast.text,
+    userIds,
+  });
 }
 
 export async function listBroadcastHistory(params: {
@@ -325,7 +419,10 @@ export async function listBroadcastHistory(params: {
   };
 }
 
-export async function getBroadcastDetail(id: string) {
+export async function getBroadcastDetail(
+  id: string,
+  opts: { page?: number; limit?: number } = {},
+) {
   await connectDB();
   if (!Types.ObjectId.isValid(id)) {
     throw Object.assign(new Error("Broadcast not found"), { status: 404 });
@@ -337,13 +434,22 @@ export async function getBroadcastDetail(id: string) {
     throw Object.assign(new Error("Broadcast not found"), { status: 404 });
   }
 
-  const recipients = await BroadcastRecipient.find({ broadcastId: doc._id })
-    .sort({ updatedAt: -1 })
-    .limit(100)
-    .populate("userId", "name email role city")
-    .lean();
+  const page = Math.max(1, opts.page || 1);
+  const limit = Math.min(100, Math.max(1, opts.limit || 50));
+  const [totalRecipients, recipients] = await Promise.all([
+    BroadcastRecipient.countDocuments({ broadcastId: doc._id }),
+    BroadcastRecipient.find({ broadcastId: doc._id })
+      .sort({ updatedAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .populate("userId", "name email role city")
+      .lean(),
+  ]);
 
   return {
+    recipientPage: page,
+    recipientPages: Math.max(1, Math.ceil(totalRecipients / limit) || 1),
+    recipientTotal: totalRecipients,
     broadcast: {
       ...serializeBroadcast(doc as never),
       admin:

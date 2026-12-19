@@ -12,7 +12,9 @@ export async function GET(
 
   try {
     const { id } = await params;
-    const result = await getBroadcastDetail(id);
+    const page = Number(req.nextUrl.searchParams.get("page") || 1);
+    const limit = Number(req.nextUrl.searchParams.get("limit") || 50);
+    const result = await getBroadcastDetail(id, { page, limit });
     return NextResponse.json(result);
   } catch (error) {
     return errorResponse(error);

@@ -22,6 +22,7 @@ import {
 export default function UsersManager() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "blocked"
@@ -29,9 +30,11 @@ export default function UsersManager() {
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "technician">(
     "all",
   );
+  const [filtersReady, setFiltersReady] = useState(false);
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -48,10 +51,19 @@ export default function UsersManager() {
     role: "technician" as "technician" | "admin",
   });
 
-  const fetchUsers = async (query?: string, pageNum: number = 1) => {
+  const fetchUsers = async (
+    query: string = searchQuery,
+    pageNum: number = 1,
+    nextStatus: "all" | "active" | "blocked" = statusFilter,
+    nextRole: "all" | "admin" | "technician" = roleFilter,
+  ) => {
     try {
       setLoading(true);
-      if (!isLoggedInClient()) return;
+      setLoadError("");
+      if (!isLoggedInClient()) {
+        setLoadError("Not authenticated");
+        return;
+      }
       const params = new URLSearchParams({
         page: pageNum.toString(),
         limit: "20",
@@ -59,6 +71,9 @@ export default function UsersManager() {
       if (query) {
         params.append("q", query);
       }
+      if (nextRole !== "all") params.set("role", nextRole);
+      if (nextStatus === "blocked") params.set("blocked", "true");
+      if (nextStatus === "active") params.set("blocked", "false");
 
       const response = await authFetch(`/api/admin/users?${params}`);
       const data = await response.json();
@@ -66,18 +81,34 @@ export default function UsersManager() {
       if (response.ok) {
         setUsers(data.users);
         setTotalPages(data.pagination.pages);
+        setTotal(data.pagination.total || 0);
         setPage(pageNum);
+      } else {
+        setLoadError(data.message || "Failed to load users");
       }
     } catch (error) {
       console.error("Error fetching users:", error);
+      setLoadError("Failed to load users");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    const params = new URLSearchParams(window.location.search);
+    const blocked = params.get("blocked");
+    if (blocked === "true") setStatusFilter("blocked");
+    else if (blocked === "false") setStatusFilter("active");
+    const role = params.get("role");
+    if (role === "admin" || role === "technician") setRoleFilter(role);
+    setFiltersReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!filtersReady) return;
+    void fetchUsers(searchQuery, 1, statusFilter, roleFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, roleFilter, filtersReady]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,6 +131,7 @@ export default function UsersManager() {
   const handleUserUpdate = (updatedUser: AdminUser) => {
     setUsers(users.map((u) => (u._id === updatedUser._id ? updatedUser : u)));
     setSelectedUser(updatedUser);
+    void fetchUsers(searchQuery, page);
   };
 
   async function handleCreateUser(e: React.FormEvent) {
@@ -144,18 +176,11 @@ export default function UsersManager() {
     }
   }
 
-  const filteredUsers = users.filter((user) => {
-    if (statusFilter === "active" && user.isBlocked) return false;
-    if (statusFilter === "blocked" && !user.isBlocked) return false;
-    if (roleFilter !== "all" && user.role !== roleFilter) return false;
-    return true;
-  });
-
   const stats = {
-    total: users.length,
+    matching: total,
+    onPage: users.length,
     active: users.filter((u) => !u.isBlocked).length,
     blocked: users.filter((u) => u.isBlocked).length,
-    admins: users.filter((u) => u.role === "admin").length,
   };
 
   return (
@@ -170,12 +195,18 @@ export default function UsersManager() {
         }
       />
 
+      {loadError ? (
+        <Alert tone="danger" className="mb-4">
+          {loadError}
+        </Alert>
+      ) : null}
+
       <AdminStatStrip
         items={[
-          { label: "On this page", value: stats.total },
-          { label: "Active", value: stats.active },
-          { label: "Blocked", value: stats.blocked },
-          { label: "Admins", value: stats.admins },
+          { label: "Matching", value: stats.matching },
+          { label: "On this page", value: stats.onPage },
+          { label: "Active on page", value: stats.active },
+          { label: "Blocked on page", value: stats.blocked },
         ]}
       />
 
@@ -235,17 +266,17 @@ export default function UsersManager() {
           <p className="w-full text-xs text-[var(--muted)] sm:ml-auto sm:w-auto">
             Showing{" "}
             <span className="font-semibold text-[var(--ink)]">
-              {filteredUsers.length}
+              {users.length}
             </span>{" "}
             of{" "}
-            <span className="font-semibold text-[var(--ink)]">{users.length}</span>
+            <span className="font-semibold text-[var(--ink)]">{total}</span>
             · tap a row to edit
           </p>
         </AdminFilterRow>
       </AdminToolbar>
 
       <UsersList
-        users={filteredUsers}
+        users={users}
         loading={loading}
         onUserClick={handleUserClick}
         page={page}
@@ -258,6 +289,10 @@ export default function UsersManager() {
           user={selectedUser}
           onClose={handleCloseModal}
           onUpdate={handleUserUpdate}
+          onDeleted={() => {
+            setSelectedUser(null);
+            void fetchUsers(searchQuery, page);
+          }}
         />
       )}
 

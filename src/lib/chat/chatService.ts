@@ -885,14 +885,15 @@ export async function adminListConversations(params: {
 
   let filter: Record<string, unknown> = {};
   if (q) {
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const users = await User.find({
       $or: [
-        { name: { $regex: q, $options: "i" } },
-        { email: { $regex: q, $options: "i" } },
+        { name: { $regex: escaped, $options: "i" } },
+        { email: { $regex: escaped, $options: "i" } },
       ],
     })
       .select("_id")
-      .limit(40)
+      .limit(200)
       .lean();
     const ids = users.map((u) => u._id);
     if (Types.ObjectId.isValid(q)) {
@@ -973,12 +974,19 @@ export async function adminGetConversation(conversationId: string) {
     .lean();
   if (!conversation) return null;
 
-  const messages = await Message.find({ conversationId: toOid(conversationId) })
-    .sort({ createdAt: 1 })
-    .limit(500)
-    .lean();
+  const conversationOid = toOid(conversationId);
+  const [latest, messageCount] = await Promise.all([
+    Message.find({ conversationId: conversationOid })
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean(),
+    Message.countDocuments({ conversationId: conversationOid }),
+  ]);
+  const messages = latest.reverse();
 
   return {
+    truncated: messageCount > messages.length,
+    messageCount,
     conversation: {
       ...conversation,
       _id: String(conversation._id),
@@ -1014,6 +1022,26 @@ export async function adminDeleteMessage(messageId: string) {
   if (!msg) {
     throw Object.assign(new Error("Message not found"), { status: 404 });
   }
+
+  const conversation = await Conversation.findById(msg.conversationId);
+  if (conversation) {
+    const last = await Message.findOne({ conversationId: msg.conversationId })
+      .sort({ createdAt: -1 })
+      .lean();
+    if (last) {
+      conversation.lastMessage = previewFromMessage(last.type, last.text);
+      conversation.lastMessageType = last.type;
+      conversation.lastMessageTime = last.createdAt;
+      conversation.lastMessageSenderId = last.senderId;
+    } else {
+      conversation.lastMessage = "";
+      conversation.lastMessageType = undefined;
+      conversation.lastMessageTime = conversation.createdAt;
+      conversation.lastMessageSenderId = undefined;
+    }
+    await conversation.save();
+  }
+
   return { deleted: true, messageId: String(messageId) };
 }
 

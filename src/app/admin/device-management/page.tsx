@@ -92,6 +92,7 @@ function DeviceManagementContent() {
             hierarchy.requestDisablePartCategory
           }
           onEnablePartCategory={hierarchy.enablePartCategory}
+          onEnableSelected={hierarchy.enableSelected}
           onSave={hierarchy.saveSelected}
           onRequestDisable={hierarchy.requestDisable}
           inlineError={hierarchy.inlineError}

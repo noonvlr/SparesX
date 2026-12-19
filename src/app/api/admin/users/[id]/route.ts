@@ -121,7 +121,21 @@ export async function PATCH(
 
     const presentKeys = (
       Object.keys(contactInput) as (keyof typeof contactInput)[]
-    ).filter((k) => contactInput[k] !== undefined);
+    ).filter((k) => {
+      const value = contactInput[k];
+      if (value === undefined) return false;
+      // Incomplete Google profiles send empty contact fields. Skip blanks so
+      // admins can still block, verify, or change role.
+      if (
+        typeof value === "string" &&
+        !value.trim() &&
+        k !== "name" &&
+        k !== "email"
+      ) {
+        return false;
+      }
+      return true;
+    });
 
     if (presentKeys.length > 0) {
       const parsed = parseContactFields(contactInput, {

@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db/connect";
 import { RequestModel } from "@/lib/models/Request";
 import { User } from "@/lib/models/User";
 import { isAdminError, requireAdmin } from "@/lib/auth/requireAdmin";
+import { escapeRegex } from "@/lib/support/constants";
 
 void User;
 
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
     const query: Record<string, unknown> = {};
     if (status && status !== "all") query.status = status;
     if (q?.trim()) {
-      const rx = { $regex: q.trim(), $options: "i" };
+      const rx = { $regex: escapeRegex(q.trim()), $options: "i" };
       query.$or = [
         { name: rx },
         { email: rx },

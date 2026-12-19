@@ -17,7 +17,10 @@ export function hasAllRequiredCreatives(params: {
   creatives: IAdCreative[];
   placementsByKey: Map<
     string,
-    Pick<IAdPlacement, "key" | "mobile" | "supportedDevices" | "name">
+    Pick<
+      IAdPlacement,
+      "key" | "mobile" | "supportedDevices" | "name" | "desktop"
+    >
   >;
 }): boolean {
   for (const key of params.placementKeys) {
@@ -27,11 +30,13 @@ export function hasAllRequiredCreatives(params: {
       (c) => c.placementKey === key && c.device === "desktop",
     );
     if (!desktop || !desktop.altText?.trim() || !desktop.url) return false;
+    if (creativeNeedsUpdate(desktop, placement)) return false;
     if (placementNeedsMobile(placement)) {
       const mobile = params.creatives.find(
         (c) => c.placementKey === key && c.device === "mobile",
       );
       if (!mobile || !mobile.altText?.trim() || !mobile.url) return false;
+      if (creativeNeedsUpdate(mobile, placement)) return false;
     }
   }
   return params.placementKeys.length > 0;

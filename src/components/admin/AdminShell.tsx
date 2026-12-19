@@ -144,11 +144,21 @@ export default function AdminShell({
       void loadUnread();
     };
     window.addEventListener("focus", onFocus);
+    const onUnread = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadCount?: number }>).detail;
+      if (typeof detail?.unreadCount === "number") {
+        setSupportUnread(detail.unreadCount);
+        return;
+      }
+      void loadUnread();
+    };
+    window.addEventListener("support-unread-updated", onUnread);
     const interval = window.setInterval(loadUnread, 60_000);
 
     return () => {
       cancelled = true;
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("support-unread-updated", onUnread);
       window.clearInterval(interval);
     };
   }, []);

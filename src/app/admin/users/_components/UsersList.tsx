@@ -35,13 +35,42 @@ export default function UsersList({
     );
   }
 
+  const pager =
+    totalPages > 1 ? (
+      <div className="px-6 py-5 border-t border-[var(--divider)] flex items-center justify-between bg-[var(--surface-2)]">
+        <p className="text-sm font-medium text-[var(--ink-secondary)]">
+          Page <span className="font-bold text-[var(--ink)]">{page}</span> of{" "}
+          <span className="font-bold text-[var(--ink)]">{totalPages}</span>
+        </p>
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onPageChange(page - 1)}
+            disabled={page === 1}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onPageChange(page + 1)}
+            disabled={page === totalPages}
+          >
+            Next
+          </Button>
+        </div>
+      </div>
+    ) : null;
+
   if (users.length === 0) {
     return (
-      <Card>
+      <Card padding="none">
         <EmptyState
           title="No users found"
           description="Try adjusting your filters or search criteria"
         />
+        {pager}
       </Card>
     );
   }
@@ -182,32 +211,7 @@ export default function UsersList({
         </Table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="px-6 py-5 border-t border-[var(--divider)] flex items-center justify-between bg-[var(--surface-2)]">
-          <p className="text-sm font-medium text-[var(--ink-secondary)]">
-            Page <span className="font-bold text-[var(--ink)]">{page}</span> of{" "}
-            <span className="font-bold text-[var(--ink)]">{totalPages}</span>
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onPageChange(page - 1)}
-              disabled={page === 1}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onPageChange(page + 1)}
-              disabled={page === totalPages}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+      {pager}
     </Card>
   );
 }

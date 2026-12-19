@@ -37,9 +37,12 @@ type SpareRequest = {
   userId?: { name?: string; email?: string; mobile?: string };
 };
 
+const REQUEST_STATUSES = ["all", "open", "fulfilled", "closed"] as const;
+
 export default function AdminRequestsPage() {
   const [requests, setRequests] = useState<SpareRequest[]>([]);
   const [status, setStatus] = useState("all");
+  const [filtersReady, setFiltersReady] = useState(false);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -97,10 +100,19 @@ export default function AdminRequestsPage() {
   }, [status, q, page]);
 
   useEffect(() => {
+    const next = new URLSearchParams(window.location.search).get("status") || "all";
+    if (REQUEST_STATUSES.includes(next as (typeof REQUEST_STATUSES)[number])) {
+      setStatus(next);
+    }
+    setFiltersReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!filtersReady) return;
     setPage(1);
     load(status, q, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
+  }, [status, filtersReady]);
 
   async function patchStatus(id: string, next: string) {
     if (!isLoggedInClient()) return;
@@ -113,9 +125,12 @@ export default function AdminRequestsPage() {
         },
         body: JSON.stringify({ status: next }),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         await load(status, q, page);
         setSelected((s) => (s && s._id === id ? { ...s, status: next } : s));
+      } else {
+        setError(data.message || "Failed to update request");
       }
     } finally {
       setBusyId(null);
@@ -130,9 +145,12 @@ export default function AdminRequestsPage() {
       const res = await authFetch(`/api/admin/requests/${id}`, {
         method: "DELETE",
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         if (selected?._id === id) setSelected(null);
         await load(status, q, page);
+      } else {
+        setError(data.message || "Failed to delete request");
       }
     } finally {
       setBusyId(null);

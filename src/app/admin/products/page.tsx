@@ -31,7 +31,10 @@ const STATUS_TONE: Record<string, "warning" | "success" | "danger" | "neutral"> 
   pending: "warning",
   approved: "success",
   rejected: "danger",
+  sold: "neutral",
 };
+
+const STATUS_FILTERS = ["all", "pending", "approved", "rejected", "sold"] as const;
 
 type Product = {
   _id: string;
@@ -71,13 +74,18 @@ export default function AdminProductsPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("all");
+  const [filtersReady, setFiltersReady] = useState(false);
   const [tagFilter, setTagFilter] = useState("");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [statusCounts, setStatusCounts] = useState({
     all: 0,
     pending: 0,
     approved: 0,
     rejected: 0,
+    sold: 0,
   });
   const [duplicateCount, setDuplicateCount] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -87,7 +95,12 @@ export default function AdminProductsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
 
-  const load = useCallback(async (nextStatus = status, nextQ = q, nextTag = tagFilter) => {
+  const load = useCallback(async (
+    nextStatus = status,
+    nextQ = q,
+    nextTag = tagFilter,
+    nextPage = page,
+  ) => {
     if (!isLoggedInClient()) {
       setError("Not authenticated");
       setLoading(false);
@@ -95,7 +108,11 @@ export default function AdminProductsPage() {
     }
     setLoading(true);
     try {
-      const params = new URLSearchParams({ status: nextStatus, limit: "100" });
+      const params = new URLSearchParams({
+        status: nextStatus,
+        page: String(nextPage),
+        limit: "40",
+      });
       if (nextQ.trim()) params.set("q", nextQ.trim());
       if (nextTag) params.set("tag", nextTag);
       const res = await authFetch(`/api/admin/products?${params}`);
@@ -107,6 +124,9 @@ export default function AdminProductsPage() {
       setProducts(data.products || []);
       setStatusCounts(data.statusCounts || statusCounts);
       setDuplicateCount(Number(data.duplicateCount) || 0);
+      setPage(data.page || nextPage);
+      setPages(data.pages || 1);
+      setTotal(data.total || 0);
       setSelectedIds([]);
       setError("");
     } catch {
@@ -114,15 +134,25 @@ export default function AdminProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [status, q, tagFilter]);
+  }, [status, q, tagFilter, page]);
 
   useEffect(() => {
-    load();
+    const next = new URLSearchParams(window.location.search).get("status") || "all";
+    if (STATUS_FILTERS.includes(next as (typeof STATUS_FILTERS)[number])) {
+      setStatus(next);
+    }
+    setFiltersReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!filtersReady) return;
+    setPage(1);
+    void load(status, q, tagFilter, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, tagFilter]);
+  }, [status, tagFilter, filtersReady]);
 
   async function patchProduct(id: string, body: Record<string, unknown>) {
-    if (!isLoggedInClient()) return;
+    if (!isLoggedInClient()) return false;
     setBusyId(id);
     try {
       const res = await authFetch(`/api/admin/products/${id}`, {
@@ -132,14 +162,29 @@ export default function AdminProductsPage() {
         },
         body: JSON.stringify(body),
       });
-      if (res.ok) await load();
-      else {
-        const data = await res.json();
-        alert(data.message || "Update failed");
+      if (res.ok) {
+        await load(status, q, tagFilter, page);
+        return true;
       }
+      const data = await res.json();
+      alert(data.message || "Update failed");
+      return false;
+    } catch {
+      alert("Update failed");
+      return false;
     } finally {
       setBusyId(null);
     }
+  }
+
+  function approveProduct(p: Product) {
+    if (
+      p.status === "sold" &&
+      !confirm(`Relist sold listing "${p.name}" as approved?`)
+    ) {
+      return;
+    }
+    void patchProduct(p._id, { status: "approved" });
   }
 
   async function deleteProduct(id: string, name: string) {
@@ -152,7 +197,7 @@ export default function AdminProductsPage() {
       });
       if (res.ok) {
         if (editId === id) setEditId(null);
-        await load();
+        await load(status, q, tagFilter, page);
       } else {
         const data = await res.json();
         alert(data.message || "Delete failed");
@@ -184,11 +229,11 @@ export default function AdminProductsPage() {
     if (!editId) return;
     setSaving(true);
     try {
-      await patchProduct(editId, {
+      const ok = await patchProduct(editId, {
         ...editForm,
         price: Number(editForm.price),
       });
-      setEditId(null);
+      if (ok) setEditId(null);
     } finally {
       setSaving(false);
     }
@@ -212,6 +257,14 @@ export default function AdminProductsPage() {
     action: "approve" | "reject" | "clear_duplicate",
   ) {
     if (!isLoggedInClient() || selectedIds.length === 0) return;
+    if (
+      selectedIds.length > 50 &&
+      !confirm(
+        `Bulk actions process 50 listings at a time. Continue with the first 50 of ${selectedIds.length}?`,
+      )
+    ) {
+      return;
+    }
     const label =
       action === "approve"
         ? "Approve"
@@ -241,7 +294,7 @@ export default function AdminProductsPage() {
         return;
       }
       setSelectedIds([]);
-      await load();
+      await load(status, q, tagFilter, page);
     } catch {
       setError("Bulk update failed");
     } finally {
@@ -272,6 +325,7 @@ export default function AdminProductsPage() {
               ["pending", "Pending"],
               ["approved", "Approved"],
               ["rejected", "Rejected"],
+              ["sold", "Sold"],
             ] as const
           ).map(([value, label]) => (
             <AdminStatusChip
@@ -299,7 +353,8 @@ export default function AdminProductsPage() {
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            load(status, q);
+            setPage(1);
+            load(status, q, tagFilter, 1);
           }}
         >
           <Input
@@ -428,9 +483,7 @@ export default function AdminProductsPage() {
                             size="sm"
                             variant="success"
                             disabled={busyId === p._id}
-                            onClick={() =>
-                              patchProduct(p._id, { status: "approved" })
-                            }
+                            onClick={() => approveProduct(p)}
                           >
                             Approve
                           </Button>
@@ -609,9 +662,7 @@ export default function AdminProductsPage() {
                               size="sm"
                               variant="success"
                               disabled={busyId === p._id}
-                              onClick={() =>
-                                patchProduct(p._id, { status: "approved" })
-                              }
+                              onClick={() => approveProduct(p)}
                               className="h-8 min-h-0 px-2 text-[11px]"
                             >
                               Approve
@@ -670,6 +721,33 @@ export default function AdminProductsPage() {
               </Table>
             </div>
           </AdminDesktopOnly>
+          {pages > 1 ? (
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-sm text-[var(--muted)]">
+                Page {page} of {pages} · {total} listings
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={page <= 1 || loading}
+                  onClick={() => void load(status, q, tagFilter, page - 1)}
+                >
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={page >= pages || loading}
+                  onClick={() => void load(status, q, tagFilter, page + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </>
       )}
 
@@ -746,6 +824,7 @@ export default function AdminProductsPage() {
               >
                 <option value="new">New</option>
                 <option value="used">Used</option>
+                <option value="refurbished">Refurbished</option>
               </Select>
             </Field>
             <Field label="Status" htmlFor="edit-status">
@@ -760,6 +839,7 @@ export default function AdminProductsPage() {
                 <option value="pending">Pending</option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
+                <option value="sold">Sold</option>
               </Select>
             </Field>
           </div>

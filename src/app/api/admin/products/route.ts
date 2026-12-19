@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db/connect";
 import { Product } from "@/lib/models/Product";
 import { User } from "@/lib/models/User";
 import { isAdminError, requireAdmin } from "@/lib/auth/requireAdmin";
+import { escapeRegex } from "@/lib/support/constants";
 
 void User;
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
     if (featured === "false") query.featured = { $ne: true };
     if (tag) query.tags = tag;
     if (q?.trim()) {
-      const rx = { $regex: q.trim(), $options: "i" };
+      const rx = { $regex: escapeRegex(q.trim()), $options: "i" };
       query.$or = [
         { name: rx },
         { brand: rx },
@@ -55,7 +56,13 @@ export async function GET(req: NextRequest) {
       Product.countDocuments({ tags: "possible_duplicate" }),
     ]);
 
-    const statusCounts = { pending: 0, approved: 0, rejected: 0, all: 0 };
+    const statusCounts = {
+      pending: 0,
+      approved: 0,
+      rejected: 0,
+      sold: 0,
+      all: 0,
+    };
     for (const row of counts) {
       if (row._id in statusCounts) {
         statusCounts[row._id as keyof typeof statusCounts] = row.count;

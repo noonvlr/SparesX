@@ -43,6 +43,7 @@ interface ContextPanelProps {
   onAddPartCategoryFromTemplate: (category: GlobalCategory) => void;
   onRequestDisablePartCategory: (category: PartCategory) => void;
   onEnablePartCategory: (category: PartCategory) => void;
+  onEnableSelected: () => void;
   onSave: () => void;
   onRequestDisable: () => void;
   inlineError: string;
@@ -81,6 +82,7 @@ export default function ContextPanel({
   onAddPartCategoryFromTemplate,
   onRequestDisablePartCategory,
   onEnablePartCategory,
+  onEnableSelected,
   onSave,
   onRequestDisable,
   inlineError,
@@ -462,12 +464,18 @@ export default function ContextPanel({
           >
             Save
           </Button>
-          {selected.type === "part-category" &&
-          selectedPartCategory?.isActive === false ? (
+          {(selected.type === "part-category" &&
+            selectedPartCategory?.isActive === false) ||
+          (selected.type === "brand" && selectedBrand?.isActive === false) ||
+          (selected.type === "model" && selectedModel?.isActive === false) ? (
             <Button
               type="button"
               variant="secondary"
-              onClick={() => onEnablePartCategory(selectedPartCategory)}
+              onClick={() =>
+                selected.type === "part-category" && selectedPartCategory
+                  ? onEnablePartCategory(selectedPartCategory)
+                  : onEnableSelected()
+              }
               loading={isDisabling}
             >
               Enable

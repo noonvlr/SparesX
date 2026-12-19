@@ -73,6 +73,8 @@ export default function AdminChatPage() {
   const [messages, setMessages] = useState<AdminMessage[]>([]);
   const [selected, setSelected] = useState<AdminConversation | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [truncated, setTruncated] = useState(false);
+  const [messageCount, setMessageCount] = useState(0);
 
   const loadList = useCallback(
     async (opts: { query?: string; pageNum?: number; append?: boolean } = {}) => {
@@ -125,6 +127,8 @@ export default function AdminChatPage() {
       }
       setSelected(data.conversation);
       setMessages(data.messages || []);
+      setTruncated(Boolean(data.truncated));
+      setMessageCount(Number(data.messageCount) || (data.messages || []).length);
     } catch {
       setError("Failed to open conversation");
     } finally {
@@ -136,6 +140,13 @@ export default function AdminChatPage() {
     setPage(1);
     void loadList({ query: search, pageNum: 1, append: false });
   }, [search, loadList]);
+
+  useEffect(() => {
+    const conversationId = new URLSearchParams(window.location.search).get(
+      "c",
+    );
+    if (conversationId) void openConversation(conversationId);
+  }, [openConversation]);
 
   async function deleteMessage(messageId: string) {
     if (
@@ -380,6 +391,11 @@ export default function AdminChatPage() {
               </div>
 
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-[var(--surface-2)] max-h-[62vh]">
+                {truncated ? (
+                  <Alert tone="warning" className="text-xs">
+                    Showing the latest {messages.length} of {messageCount} messages.
+                  </Alert>
+                ) : null}
                 {messages.length === 0 ? (
                   <p className="text-sm text-[var(--muted)] text-center py-8">
                     No messages in this conversation.
@@ -405,29 +421,31 @@ export default function AdminChatPage() {
                               : "bg-[var(--chat-bubble-outgoing)] text-[var(--chat-bubble-outgoing-fg)] border-transparent rounded-br-md"
                           }`}
                         >
-                          {showName && (
-                            <div
-                              className={`flex items-center justify-between gap-3 mb-1 ${
-                                isFirst ? "text-[var(--brand-hover)]" : "text-[var(--brand-muted)]"
-                              }`}
-                            >
+                          <div
+                            className={`flex items-center justify-between gap-3 mb-1 ${
+                              isFirst ? "text-[var(--brand-hover)]" : "text-[var(--brand-muted)]"
+                            }`}
+                          >
+                            {showName ? (
                               <p className="text-xs font-semibold truncate">
                                 {nameOf(sender)}
                               </p>
-                              <button
-                                type="button"
-                                disabled={deletingId === m._id}
-                                onClick={() => void deleteMessage(m._id)}
-                                className={`text-[11px] shrink-0 disabled:opacity-50 ${
-                                  isFirst
-                                    ? "text-[var(--danger)] hover:underline"
-                                    : "text-[var(--chat-bubble-outgoing-fg)]/80 hover:underline"
-                                }`}
-                              >
-                                {deletingId === m._id ? "Deleting…" : "Delete"}
-                              </button>
-                            </div>
-                          )}
+                            ) : (
+                              <span />
+                            )}
+                            <button
+                              type="button"
+                              disabled={deletingId === m._id}
+                              onClick={() => void deleteMessage(m._id)}
+                              className={`text-[11px] shrink-0 disabled:opacity-50 ${
+                                isFirst
+                                  ? "text-[var(--danger)] hover:underline"
+                                  : "text-[var(--chat-bubble-outgoing-fg)]/80 hover:underline"
+                              }`}
+                            >
+                              {deletingId === m._id ? "Deleting…" : "Delete"}
+                            </button>
+                          </div>
                           {m.type === "image" && m.mediaUrl ? (
                             <a
                               href={m.mediaUrl}

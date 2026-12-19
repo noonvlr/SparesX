@@ -77,7 +77,7 @@ export async function PATCH(
         }
         product.price = n;
       } else if (key === "status") {
-        if (!["pending", "approved", "rejected"].includes(body.status)) {
+        if (!["pending", "approved", "rejected", "sold"].includes(body.status)) {
           return NextResponse.json({ message: "Invalid status" }, { status: 400 });
         }
         product.status = body.status;
@@ -85,6 +85,9 @@ export async function PATCH(
         if (body.status === "approved" || body.status === "rejected") {
           product.soldVia = null;
           product.soldAt = null;
+        }
+        if (body.status === "approved" && Array.isArray(product.tags)) {
+          product.tags = product.tags.filter((tag) => tag !== "possible_duplicate");
         }
       } else if (key === "condition") {
         if (!["new", "used", "refurbished"].includes(body.condition)) {

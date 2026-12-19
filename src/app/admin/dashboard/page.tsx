@@ -79,21 +79,21 @@ export default function AdminDashboard() {
   const attention: { href: string; label: string; detail: string }[] = [];
   if ((stats.pendingProducts ?? 0) > 0) {
     attention.push({
-      href: "/admin/products",
+      href: "/admin/products?status=pending",
       label: "Listings to review",
       detail: `${stats.pendingProducts} pending approval`,
     });
   }
   if ((stats.unreadSupport ?? 0) > 0) {
     attention.push({
-      href: "/admin/support",
+      href: "/admin/support?status=unread",
       label: "Support inbox",
       detail: `${stats.unreadSupport} unread`,
     });
   }
   if ((stats.openRequests ?? 0) > 0) {
     attention.push({
-      href: "/admin/requests",
+      href: "/admin/requests?status=open",
       label: "Open requests",
       detail: `${stats.openRequests} waiting`,
     });
@@ -152,14 +152,22 @@ export default function AdminDashboard() {
                 ? `${stats.pendingProducts} pending`
                 : "All clear"
             }
-            href="/admin/products"
+            href={
+              (stats.pendingProducts ?? 0) > 0
+                ? "/admin/products?status=pending"
+                : "/admin/products"
+            }
             warn={(stats.pendingProducts ?? 0) > 0}
           />
           <AdminStatCard
             label="Support unread"
             value={stats.unreadSupport ?? 0}
             hint="Tickets needing reply"
-            href="/admin/support"
+            href={
+              (stats.unreadSupport ?? 0) > 0
+                ? "/admin/support?status=unread"
+                : "/admin/support"
+            }
             warn={(stats.unreadSupport ?? 0) > 0}
           />
           <AdminStatCard
@@ -174,7 +182,7 @@ export default function AdminDashboard() {
             {
               label: "Open requests",
               value: stats.openRequests ?? 0,
-              href: "/admin/requests",
+              href: "/admin/requests?status=open",
             },
             {
               label: "Chat threads",
@@ -187,7 +195,7 @@ export default function AdminDashboard() {
             {
               label: "Blocked users",
               value: stats.blockedUsers ?? 0,
-              href: "/admin/users",
+              href: "/admin/users?blocked=true",
             },
           ].map((row) => (
             <Link
