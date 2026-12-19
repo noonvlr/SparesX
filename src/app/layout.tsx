@@ -6,6 +6,8 @@ import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import SentryClientInit from "@/components/SentryClientInit";
 import AdSenseScript from "@/components/AdSenseScript";
 import { SITE_URL } from "@/lib/seo/site";
+import AgentHeadLinks from "@/components/agent/AgentHeadLinks";
+import WebMcpTools from "@/components/agent/WebMcpTools";
 
 const siteUrl = SITE_URL;
 
@@ -84,9 +86,11 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <AgentHeadLinks />
       </head>
       <body className="antialiased min-h-screen flex flex-col font-sans bg-[var(--surface-2)] text-[var(--ink)]">
         <AdSenseScript />
+        <WebMcpTools />
         <ThemeProvider>
           <SentryClientInit />
           <ChatShell>

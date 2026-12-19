@@ -53,6 +53,7 @@ npm run dev            # Next.js + Socket.io (concurrent)
 - Canonical host: `NEXT_PUBLIC_SITE_URL` (production: `https://www.sparesx.com`)
 - After deploy: follow the Google Search Console runbook in `docs/SPARESX-OPS-CHECKLIST.md`
 - Thin `/parts/...` hubs (`< 2` listings) and soft-duplicate products are `noindex` / sitemap-excluded
+- Agent discovery: `/llms.txt`, Markdown via `.md` or `Accept: text/markdown`, MCP at `/mcp`, card at `/.well-known/mcp/server-card.json`
 
 ## Useful scripts
 

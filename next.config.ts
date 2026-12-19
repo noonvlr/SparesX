@@ -45,6 +45,14 @@ const securityHeaders = [
     key: "Content-Security-Policy-Report-Only",
     value: cspReportOnly,
   },
+  {
+    key: "Content-Signal",
+    value: "search=yes, ai-input=yes, ai-train=no",
+  },
+  {
+    key: "Vary",
+    value: "Accept",
+  },
 ];
 
 const nextConfig: NextConfig = {
