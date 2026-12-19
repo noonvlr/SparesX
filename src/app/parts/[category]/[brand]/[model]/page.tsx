@@ -141,9 +141,15 @@ export default async function PartsModelPage({ params }: Params) {
     })),
   };
 
+  const partTypeForBrowse =
+    membership?.rawGroups?.[0]?.partType || resolvedCategorySlug;
   const browseHref = `/products?brand=${encodeURIComponent(
     brand,
-  )}&deviceModel=${encodeURIComponent(model)}`;
+  )}&deviceModel=${encodeURIComponent(model)}${
+    partTypeForBrowse
+      ? `&partType=${encodeURIComponent(partTypeForBrowse)}`
+      : ""
+  }`;
 
   return (
     <main className="min-h-screen bg-[var(--surface-2)]">

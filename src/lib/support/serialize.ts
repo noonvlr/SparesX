@@ -32,6 +32,14 @@ export function serializePublicCase(ticket: unknown) {
     status: t.status,
     statusLabel: statusLabel(String(t.status || "open")),
     adminReply: t.adminReply || "",
+    userFollowUps: Array.isArray(t.userFollowUps)
+      ? (t.userFollowUps as { body?: string; createdAt?: Date }[]).map(
+          (row) => ({
+            body: String(row.body || ""),
+            createdAt: row.createdAt || null,
+          }),
+        )
+      : [],
     userUnread: Boolean(t.userUnread),
     productSnapshot: t.productSnapshot || null,
     reportedUserSnapshot: t.reportedUserSnapshot
@@ -76,6 +84,7 @@ export function serializeAdminCase(ticket: unknown) {
     statusLabel: statusLabel(String(t.status || "open")),
     priority: t.priority || "normal",
     adminReply: t.adminReply || "",
+    userFollowUps: Array.isArray(t.userFollowUps) ? t.userFollowUps : [],
     complaintUpheld: t.complaintUpheld,
     adminUnread: t.adminUnread !== false,
     adminReadAt: t.adminReadAt || null,

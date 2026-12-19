@@ -14,8 +14,12 @@ export default function DashboardStats() {
 
   useEffect(() => {
     authFetch("/api/technician/products")
-      .then((res) => res.json())
-      .then((data) => {
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setStats((s) => ({ ...s, loading: false }));
+          return;
+        }
         const products = data.products || [];
         setStats({
           listings: products.length,

@@ -44,9 +44,10 @@ export default function CompleteProfileClient() {
 
   useEffect(() => {
     if (!isLoggedInClient()) {
-      router.replace(
-        `/login?next=${encodeURIComponent("/complete-profile")}`,
-      );
+      const completePath = next
+        ? `/complete-profile?next=${encodeURIComponent(next)}`
+        : "/complete-profile";
+      router.replace(`/login?next=${encodeURIComponent(completePath)}`);
       return;
     }
 
@@ -54,7 +55,10 @@ export default function CompleteProfileClient() {
       .then((r) => r.json())
       .then((data) => {
         if (!data.user) {
-          router.replace("/login");
+          const completePath = next
+            ? `/complete-profile?next=${encodeURIComponent(next)}`
+            : "/complete-profile";
+          router.replace(`/login?next=${encodeURIComponent(completePath)}`);
           return;
         }
         if (data.user.role === "admin") {

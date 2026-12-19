@@ -18,7 +18,13 @@ export async function GET(
       return NextResponse.json({ message: "Invalid user id" }, { status: 400 });
     }
 
-    const bundle = await fetchPublicProfile(id);
+    const { searchParams } = new URL(req.url);
+    const listingLimit = parseInt(searchParams.get("listingsLimit") || "24", 10);
+    const listingSkip = parseInt(searchParams.get("listingsSkip") || "0", 10);
+    const bundle = await fetchPublicProfile(id, {
+      listingLimit: Number.isFinite(listingLimit) ? listingLimit : 24,
+      listingSkip: Number.isFinite(listingSkip) ? listingSkip : 0,
+    });
     if (!bundle) {
       return NextResponse.json({ message: "User not found" }, { status: 404 });
     }

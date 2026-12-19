@@ -43,10 +43,15 @@ export async function loadHomepageFeatured(
 ): Promise<HomepageFeaturedItem[]> {
   await connectDB();
   const safeLimit = Math.max(1, Math.min(12, limit));
+  const { loadBlockedTechnicianObjectIds, technicianNotIn } = await import(
+    "@/lib/users/blockedSellers"
+  );
+  const blocked = technicianNotIn(await loadBlockedTechnicianObjectIds());
 
   const pinnedRaw = await Product.find({
     status: "approved",
     featured: true,
+    ...blocked,
   })
     .select(FEATURED_SELECT)
     .sort({ createdAt: -1 })
@@ -64,6 +69,7 @@ export async function loadHomepageFeatured(
   const fillNeed = safeLimit - pinned.length;
   const candidatesRaw = await Product.find({
     status: "approved",
+    ...blocked,
     ...(pinnedIds.length
       ? { _id: { $nin: pinnedIds } }
       : {}),

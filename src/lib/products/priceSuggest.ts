@@ -58,7 +58,8 @@ function buildMatch(
 }
 
 async function pricesFor(match: Record<string, unknown>): Promise<number[]> {
-  const rows = await Product.find(match)
+  const { excludeBlockedSellers } = await import("@/lib/users/blockedSellers");
+  const rows = await Product.find(await excludeBlockedSellers(match))
     .select("price")
     .limit(120)
     .lean();

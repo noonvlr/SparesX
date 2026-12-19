@@ -20,7 +20,12 @@ import {
   formatPartTypeLabel,
 } from "@/lib/products/listingTitle";
 import { productPath } from "@/lib/seo/site";
-import { authFetch, getCachedUserId } from "@/lib/auth/clientAuth";
+import {
+  authFetch,
+  isLoggedInClient,
+  resolveSessionUserId,
+} from "@/lib/auth/clientAuth";
+import { showToast } from "@/components/ToastHost";
 import { ShareListingButton } from "@/components/ShareListing";
 import { useProductImpression } from "@/components/analytics/ProductImpressionObserver";
 
@@ -43,6 +48,7 @@ export interface ProductCardData {
   status?: string;
   /** Owner user id — when it matches the signed-in seller, show owner actions. */
   technician?: string;
+  sellerCity?: string;
 }
 
 function formatListedDate(value?: string | Date): string | null {
@@ -80,6 +86,8 @@ export default function ProductCard({
   const [imageIndex, setImageIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [soldOpen, setSoldOpen] = useState(false);
   const [hidden, setHidden] = useState(
@@ -90,11 +98,81 @@ export default function ProductCard({
   const impressionRef = useProductImpression(product._id, list, position);
 
   useEffect(() => {
-    const userId = getCachedUserId();
-    setIsOwner(
-      Boolean(userId && product.technician && userId === String(product.technician)),
-    );
-  }, [product.technician]);
+    let cancelled = false;
+    void (async () => {
+      if (!isLoggedInClient()) {
+        if (!cancelled) {
+          setIsOwner(false);
+          setIsSaved(false);
+        }
+        return;
+      }
+      const userId = await resolveSessionUserId();
+      if (cancelled) return;
+      const owner = Boolean(
+        userId && product.technician && userId === String(product.technician),
+      );
+      setIsOwner(owner);
+      if (owner) {
+        setIsSaved(false);
+        return;
+      }
+      try {
+        const res = await authFetch(`/api/saved/${product._id}`);
+        const data = res.ok ? await res.json() : null;
+        if (!cancelled && data) setIsSaved(!!data.saved);
+      } catch {
+        if (!cancelled) setIsSaved(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [product._id, product.technician]);
+
+  async function handleToggleSave(e: {
+    preventDefault: () => void;
+    stopPropagation: () => void;
+  }) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isLoggedInClient()) {
+      router.push(`/login?next=${encodeURIComponent(detailPath)}`);
+      return;
+    }
+    setSaving(true);
+    try {
+      if (isSaved) {
+        const res = await authFetch(`/api/saved/${product._id}`, {
+          method: "DELETE",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.message || "Could not remove saved item", "error");
+          return;
+        }
+        setIsSaved(false);
+        window.dispatchEvent(new Event("sparesx-saved-changed"));
+      } else {
+        const res = await authFetch("/api/saved", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productId: product._id }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.message || "Could not save item", "error");
+          return;
+        }
+        setIsSaved(true);
+        window.dispatchEvent(new Event("sparesx-saved-changed"));
+      }
+    } catch {
+      showToast("Could not update saved items", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!rotateOnHover || !hovered || images.length <= 1) return;
@@ -212,6 +290,33 @@ export default function ProductCard({
             intent={isOwner ? "listed" : "found"}
           />
         </div>
+        {!isOwner && !onRemove ? (
+          <div className="absolute z-20 top-12 left-2">
+            <IconButton
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={isSaved ? "Remove from saved" : "Save listing"}
+              disabled={saving}
+              onClick={(e) => void handleToggleSave(e)}
+              className="bg-[var(--surface)]/90"
+            >
+              <svg
+                className="h-4 w-4"
+                fill={isSaved ? "currentColor" : "none"}
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
+                />
+              </svg>
+            </IconButton>
+          </div>
+        ) : null}
 
         <Link href={detailPath} className="block">
           <div className="relative aspect-square overflow-hidden bg-[var(--surface-2)] border-b border-[var(--border-strong)] flex items-center justify-center">
@@ -290,7 +395,11 @@ export default function ProductCard({
               <p className="text-price text-base sm:text-lg text-[var(--brand)]">
                 ₹{product.price?.toLocaleString()}
               </p>
-              {listedDate ? (
+              {product.sellerCity ? (
+                <p className="text-[10px] sm:text-[11px] text-[var(--muted)] truncate">
+                  {product.sellerCity}
+                </p>
+              ) : listedDate ? (
                 <p className="text-[10px] sm:text-[11px] text-[var(--muted)] whitespace-nowrap">
                   Listed {listedDate}
                 </p>

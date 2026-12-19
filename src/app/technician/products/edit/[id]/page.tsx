@@ -50,6 +50,7 @@ export default function EditProductPage() {
     modelNumber: "",
     partType: "",
     condition: "new" as "new" | "used" | "refurbished",
+    priceNegotiable: false,
   });
   const [conditionAttributes, setConditionAttributes] =
     useState<ConditionAttributes | null>(null);
@@ -162,6 +163,7 @@ export default function EditProductPage() {
           modelNumber: product.modelNumber || "",
           partType: product.partType || "",
           condition: product.condition || "new",
+          priceNegotiable: Boolean(product.priceNegotiable),
         });
         setConditionAttributes(
           product.conditionAttributes?.version === 1
@@ -212,6 +214,10 @@ export default function EditProductPage() {
             icon: cat.icon,
           })) || [];
         setPartTypes(mappedPartTypes);
+        const match = mappedPartTypes.find(
+          (pt: PartType) => pt.value === form.partType,
+        );
+        if (match) setPartTypeSearch(match.label);
       })
       .catch(() => {
         if (!cancelled) setError("Failed to load part types");
@@ -220,14 +226,23 @@ export default function EditProductPage() {
     return () => {
       cancelled = true;
     };
-  }, [form.deviceCategory]);
+  }, [form.deviceCategory, form.partType]);
 
   // Fetch brands when category is selected
   useEffect(() => {
     if (form.deviceCategory) {
       fetch(`/api/categories/${form.deviceCategory}/brands?includeModels=false`)
         .then((res) => res.json())
-        .then((data) => setBrands(data.brands || []))
+        .then((data) => {
+          const nextBrands = data.brands || [];
+          setBrands(nextBrands);
+          setForm((f) => {
+            const match = nextBrands.find(
+              (b: Brand) => b.name.toLowerCase() === f.brand.toLowerCase(),
+            );
+            return match ? { ...f, brandSlug: match.slug } : f;
+          });
+        })
         .catch(() => setError("Failed to load brands"));
     }
   }, [form.deviceCategory]);
@@ -363,7 +378,7 @@ export default function EditProductPage() {
       const data = await res.json();
       if (res.ok) {
         setDirty(false);
-        setSuccess("Product updated successfully!");
+        setSuccess(data.message || "Product updated successfully!");
         setTimeout(() => router.push("/technician/products"), 1200);
       } else {
         setError(data.message || "Failed to update product");
@@ -767,6 +782,21 @@ export default function EditProductPage() {
                       setForm((f) => ({ ...f, price: String(median) }))
                     }
                   />
+                  <label className="mt-3 flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={form.priceNegotiable}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          priceNegotiable: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span className="text-sm text-[var(--ink-secondary)]">
+                      Price is negotiable
+                    </span>
+                  </label>
                 </Field>
 
                 <Field label="Condition" required>

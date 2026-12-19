@@ -88,7 +88,9 @@ export default function MessageInput({
       });
       const data = await res.json().catch(() => ({}));
       const url = data.urls?.[0];
-      if (!res.ok || !url) throw new Error(data.message || "Image upload failed");
+      if (!res.ok || !url) {
+        throw new Error(data.error || data.message || "Image upload failed");
+      }
       await onSendImage(url);
     } catch (err) {
       showToast(

@@ -503,18 +503,24 @@ export default function ProductFilters() {
   // Load device types + conditions + cities on mount
   useEffect(() => {
     fetch("/api/device-categories")
-      .then((res) => res.json())
-      .then((data) => setDeviceCategories(data.categories || []))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setDeviceCategories(data.categories || []);
+      })
       .catch(() => {});
 
     fetch("/api/conditions")
-      .then((res) => res.json())
-      .then((data) => setConditions(data.conditions || []))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setConditions(data.conditions || []);
+      })
       .catch(() => {});
 
     fetch("/api/cities")
-      .then((res) => res.json())
-      .then((data) => setCities(data.cities || []))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setCities(data.cities || []);
+      })
       .catch(() => {});
   }, []);
 
@@ -526,7 +532,7 @@ export default function ProductFilters() {
       : "/api/categories";
 
     fetch(url)
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("catalog"))))
       .then((data) => {
         if (cancelled) return;
         const mappedPartTypes =
@@ -539,6 +545,7 @@ export default function ProductFilters() {
         setSelectedPartType((current) => {
           if (
             current &&
+            mappedPartTypes.length > 0 &&
             !mappedPartTypes.some((pt: PartType) => pt.value === current)
           ) {
             return "";
@@ -547,7 +554,7 @@ export default function ProductFilters() {
         });
       })
       .catch(() => {
-        if (!cancelled) setPartTypes([]);
+        // Keep the current catalog options and URL filters on a failed fetch.
       });
 
     return () => {
@@ -563,10 +570,17 @@ export default function ProductFilters() {
       : "/api/brands?includeModels=false";
 
     fetch(url)
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("brands"))))
       .then((data) => {
         if (cancelled) return;
-        const nextBrands: Brand[] = data.brands || [];
+        const seen = new Set<string>();
+        const nextBrands: Brand[] = [];
+        for (const brand of (data.brands || []) as Brand[]) {
+          const key = brand.name.trim().toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          nextBrands.push(brand);
+        }
         setBrands(nextBrands);
 
         setSelectedBrand((currentBrand) => {
@@ -578,7 +592,7 @@ export default function ProductFilters() {
             (b) => b.name.toLowerCase() === currentBrand.toLowerCase(),
           );
           setSelectedBrandSlug(match?.slug || "");
-          if (!match) {
+          if (!match && nextBrands.length > 0) {
             setSelectedModel("");
             return "";
           }
@@ -586,7 +600,7 @@ export default function ProductFilters() {
         });
       })
       .catch(() => {
-        if (!cancelled) setBrands([]);
+        // Keep brand/model URL filters if the catalog request fails.
       });
 
     return () => {
@@ -614,13 +628,13 @@ export default function ProductFilters() {
     const url = `/api/brands/${selectedBrandSlug}/models${query ? `?${query}` : ""}`;
 
     fetch(url)
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("models"))))
       .then((data) => {
         if (cancelled) return;
         setModels(data.models || []);
       })
       .catch(() => {
-        if (!cancelled) setModels([]);
+        // Keep the selected model if models fail to load.
       })
       .finally(() => {
         if (!cancelled) setModelsLoading(false);

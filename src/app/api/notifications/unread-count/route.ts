@@ -10,6 +10,9 @@ export async function GET(req: NextRequest) {
     const unreadCount = await countUnreadNotifications(auth.id);
     return NextResponse.json({ unreadCount }, { status: 200 });
   } catch {
-    return NextResponse.json({ unreadCount: 0 }, { status: 200 });
+    return NextResponse.json(
+      { message: "Failed to load unread count" },
+      { status: 500 },
+    );
   }
 }

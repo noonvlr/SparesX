@@ -9,7 +9,7 @@ import type { AuthUser } from "@/lib/auth/requireUser";
 void User;
 
 const TECHNICIAN_FIELDS =
-  "name city state whatsappNumber countryCode mobile profilePicture phoneVerified emailVerified kycVerified businessVerified addressVerified isTrusted trustScore activeBadgeKeys specialBadgeKeys role createdAt averageRating ratingCount responseRate chatInboundOpportunities";
+  "name city state whatsappNumber countryCode mobile profilePicture phoneVerified emailVerified kycVerified businessVerified addressVerified isTrusted trustScore activeBadgeKeys specialBadgeKeys role createdAt averageRating ratingCount responseRate chatInboundOpportunities isBlocked";
 
 export type PublicProductSimilarItem = {
   _id: string;
@@ -107,6 +107,15 @@ export async function loadPublicProduct(
         : String(product.technician);
 
     const isOwner = !!userId && ownerId === userId;
+    const sellerBlocked =
+      typeof product.technician === "object" &&
+      product.technician &&
+      Boolean((product.technician as { isBlocked?: boolean }).isBlocked);
+    const viewerIsAdmin = viewer?.role === "admin";
+
+    if (sellerBlocked && !isOwner && !viewerIsAdmin) {
+      return { ok: false, status: 404, error: "Product not found" };
+    }
 
     if (product.status !== "approved" && product.status !== "sold" && !isOwner) {
       return { ok: false, status: 403, error: "Access denied" };
@@ -181,7 +190,12 @@ export async function loadPublicProduct(
 
     let similarProducts: PublicProductSimilarItem[] = [];
     if (similarQuery) {
-      const candidates = await Product.find(similarQuery)
+      const { excludeBlockedSellers } = await import(
+        "@/lib/users/blockedSellers"
+      );
+      const candidates = await Product.find(
+        await excludeBlockedSellers(similarQuery),
+      )
         .select(
           "slug name price images brand partType category deviceCategory condition deviceModel technician createdAt priceNegotiable",
         )

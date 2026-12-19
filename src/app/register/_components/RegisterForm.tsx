@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { safeNextPath } from "@/lib/auth/postAuthRedirect";
 import Cropper from "react-easy-crop";
 import type { Area } from "@/lib/utils/cropImage";
 import { getCroppedImage } from "@/lib/utils/cropImage";
@@ -23,6 +24,9 @@ import {
 const COUNTRY_CODES = [{ code: "+91", country: "India", flag: "🇮🇳" }];
 
 export default function RegisterForm() {
+  const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get("next"));
+  const [locationLocked, setLocationLocked] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -89,7 +93,7 @@ export default function RegisterForm() {
   };
 
   const handleMobileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+    const value = e.target.value.replace(/\D/g, "").slice(0, 10);
     setFormData((prev) => ({
       ...prev,
       mobile: value,
@@ -114,20 +118,13 @@ export default function RegisterForm() {
           city: postOffice.District || "",
           state: postOffice.State || "",
         }));
+        setLocationLocked(Boolean(postOffice.District && postOffice.State));
       } else {
-        setFormData((prev) => ({
-          ...prev,
-          city: "",
-          state: "",
-        }));
+        setLocationLocked(false);
       }
     } catch (err) {
       console.error("Error fetching location:", err);
-      setFormData((prev) => ({
-        ...prev,
-        city: "",
-        state: "",
-      }));
+      setLocationLocked(false);
     } finally {
       setLoadingLocation(false);
     }
@@ -142,6 +139,8 @@ export default function RegisterForm() {
 
     if (value.length === 6) {
       fetchLocationFromPincode(value);
+    } else {
+      setLocationLocked(false);
     }
   };
 
@@ -198,7 +197,7 @@ export default function RegisterForm() {
         }),
       );
 
-      const response = await fetch("/api/upload", {
+      const response = await fetch("/api/auth/register/avatar", {
         method: "POST",
         body: uploadForm,
       });
@@ -242,6 +241,20 @@ export default function RegisterForm() {
       return;
     }
 
+    const mobileDigits = formData.mobile.replace(/\D/g, "");
+    if (!/^[6-9]\d{9}$/.test(mobileDigits)) {
+      setError("Mobile number must be 10 digits and start with 6-9");
+      return;
+    }
+    const waDigits = (formData.whatsappNumber || formData.mobile).replace(
+      /\D/g,
+      "",
+    );
+    if (!/^[6-9]\d{9}$/.test(waDigits)) {
+      setError("WhatsApp number must be 10 digits and start with 6-9");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -270,7 +283,13 @@ export default function RegisterForm() {
       if (res.ok) {
         window.scrollTo({ top: 0, behavior: "smooth" });
         setSuccess("Registration successful! Redirecting to login...");
-        setTimeout(() => router.push("/login?next=/verify"), 2500);
+        const verifyNext = nextPath
+          ? `/verify?next=${encodeURIComponent(nextPath)}`
+          : "/verify";
+        setTimeout(
+          () => router.push(`/login?next=${encodeURIComponent(verifyNext)}`),
+          2500,
+        );
       } else {
         setError(data.message || "Registration failed");
       }
@@ -391,16 +410,8 @@ export default function RegisterForm() {
                 </Button>
 
                 <p className="text-caption text-[var(--muted)] mb-1.5">
-                  Or enter image URL:
+                  You can add or change this photo after you log in.
                 </p>
-                <Input
-                  id="profilePicture"
-                  type="text"
-                  name="profilePicture"
-                  placeholder="https://example.com/photo.jpg"
-                  value={formData.profilePicture}
-                  onChange={handleChange}
-                />
               </Field>
             </div>
           </div>
@@ -551,7 +562,12 @@ export default function RegisterForm() {
                   name="whatsappNumber"
                   placeholder="Enter WhatsApp number"
                   value={formData.whatsappNumber}
-                  onChange={handleChange}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      whatsappNumber: e.target.value.replace(/\D/g, "").slice(0, 10),
+                    }))
+                  }
                   maxLength={10}
                   className="flex-1"
                   required={!isMobileWhatsapp}
@@ -617,7 +633,7 @@ export default function RegisterForm() {
                 value={formData.city}
                 onChange={handleChange}
                 className="bg-[var(--surface-2)]"
-                readOnly={formData.pinCode.length === 6}
+                readOnly={locationLocked}
               />
             </Field>
 
@@ -630,7 +646,7 @@ export default function RegisterForm() {
                 value={formData.state}
                 onChange={handleChange}
                 className="bg-[var(--surface-2)]"
-                readOnly={formData.pinCode.length === 6}
+                readOnly={locationLocked}
               />
             </Field>
           </div>

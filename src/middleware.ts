@@ -26,8 +26,10 @@ export function middleware(req: NextRequest) {
 
   if (!session && !refresh) {
     const login = req.nextUrl.clone();
+    const nextPath = `${pathname}${req.nextUrl.search || ""}`;
     login.pathname = "/login";
-    login.searchParams.set("next", pathname);
+    login.search = "";
+    login.searchParams.set("next", nextPath);
     // Clear a forged soft-auth flag so the shell does not look "logged in"
     const res = NextResponse.redirect(login);
     if (req.cookies.get(AUTH_FLAG_COOKIE)?.value) {

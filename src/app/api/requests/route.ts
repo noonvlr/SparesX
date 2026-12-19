@@ -17,8 +17,11 @@ export async function GET(req: NextRequest) {
   try {
     await connectDB();
     const { searchParams } = new URL(req.url);
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "20", 10);
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(
+      50,
+      Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20),
+    );
     const status = searchParams.get("status") || "open";
     const search = searchParams.get("search");
     const category = searchParams.get("category");
@@ -43,11 +46,9 @@ export async function GET(req: NextRequest) {
       query.userId = payload.id;
       if (status !== "all") query.status = status;
     } else {
-      if (status !== "all") query.status = status;
-      // Public browse: hide expired open requests (cron also hard-deletes them).
-      if (status === "open" || !status) {
-        andClauses.push(openRequestActiveFilter());
-      }
+      // Public board is open requests only — fulfilled/closed/all stay private.
+      query.status = "open";
+      andClauses.push(openRequestActiveFilter());
     }
     if (category?.trim()) {
       query.category = {
@@ -109,7 +110,7 @@ export async function GET(req: NextRequest) {
       .lean();
 
     let categoryFacets: { name: string; count: number }[] = [];
-    if (!mine && (status === "open" || !status)) {
+    if (!mine) {
       const { fetchOpenRequestCategoryFacets } = await import(
         "@/lib/requests/openRequests"
       );
@@ -220,6 +221,28 @@ export async function POST(req: NextRequest) {
     }
 
     await connectDB();
+    const { User } = await import("@/lib/models/User");
+    const { isProfileComplete } = await import("@/lib/auth/profileComplete");
+    const poster = await User.findById(auth.id)
+      .select("mobile whatsappNumber address pinCode city state")
+      .lean();
+    if (!poster || !isProfileComplete(poster)) {
+      return NextResponse.json(
+        {
+          message:
+            "Complete your profile with phone and address before posting a request.",
+          code: "PROFILE_INCOMPLETE",
+        },
+        { status: 403 },
+      );
+    }
+    const contactPhone = String(phone || poster.whatsappNumber || poster.mobile || "").trim();
+    if (!contactPhone) {
+      return NextResponse.json(
+        { message: "Add a WhatsApp or mobile number before posting a request." },
+        { status: 400 },
+      );
+    }
     const { resolveCatalogRefs } = await import("@/lib/catalog/resolveRefs");
     const catalogRefs = await resolveCatalogRefs({
       deviceCategory: deviceCategory || "",
@@ -230,7 +253,7 @@ export async function POST(req: NextRequest) {
     const request = await RequestModel.create({
       name,
       email,
-      phone,
+      phone: contactPhone,
       category,
       deviceCategory: deviceCategory || "",
       brand,

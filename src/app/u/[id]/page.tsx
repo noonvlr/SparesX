@@ -59,7 +59,7 @@ export default async function PublicProfilePage({ params }: Params) {
 
   if (!bundle) notFound();
 
-  const { profile, listings, ratings } = bundle;
+  const { profile, listings, ratings, listingCount } = bundle;
   const location = [profile.city, profile.state].filter(Boolean).join(", ");
 
   const profileSchema = {
@@ -107,6 +107,7 @@ export default async function PublicProfilePage({ params }: Params) {
         initialProfile={profile}
         initialListings={listings}
         initialRatings={ratings}
+        initialListingCount={listingCount}
       />
     </>
   );

@@ -210,8 +210,11 @@ export default function ProductDetail({
           const res = await authFetch(`/api/saved/${initialProduct._id}`);
           const data = res.ok ? await res.json() : null;
           if (!cancelled && data) setIsSaved(!!data.saved);
+          if (!cancelled && !res.ok) {
+            showToast("Could not load saved status", "error");
+          }
         } catch {
-          // ignore
+          if (!cancelled) showToast("Could not load saved status", "error");
         }
       } else if (!cancelled) {
         setIsSaved(false);
@@ -251,9 +254,25 @@ export default function ProductDetail({
           whatsappUrl: data.whatsappUrl || null,
           maskedNumber: data.maskedNumber || null,
         });
+      } else {
+        setWaConnect({
+          status: "none",
+          unlocked: false,
+          canRequest: false,
+          reason: data.message || "Could not load WhatsApp status",
+          whatsappUrl: null,
+          maskedNumber: null,
+        });
       }
     } catch {
-      // ignore
+      setWaConnect({
+        status: "none",
+        unlocked: false,
+        canRequest: false,
+        reason: "Could not load WhatsApp status",
+        whatsappUrl: null,
+        maskedNumber: null,
+      });
     } finally {
       setWaLoading(false);
     }

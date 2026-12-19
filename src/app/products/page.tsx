@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, cache } from "react";
+import { redirect } from "next/navigation";
 import ProductFilters, { ProductSearchBar } from "./_components/ProductFilters";
 import ProductsScrollRestore from "./_components/ProductsScrollRestore";
 import ProductSortSelect from "./_components/ProductSortSelect";
@@ -172,6 +173,10 @@ export default async function BrowseProductsPage({
   const { products, total, page, pages } = await loadBrowseListing(
     JSON.stringify(raw),
   );
+  const requestedPage = requestedListingPage(raw);
+  if (pages > 0 && requestedPage > pages) {
+    redirect(listingHref(raw, pages));
+  }
 
   // Evidence layer: SSR browse path must emit search events (API list is unused here).
   const searchQ = params.search?.trim();
@@ -254,7 +259,7 @@ export default async function BrowseProductsPage({
               <ProductSortSelect />
             </div>
 
-            {products.length === 0 ? (
+            {products.length === 0 && total === 0 ? (
               <EmptyState
                 className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)]"
                 title="No products match your filters"

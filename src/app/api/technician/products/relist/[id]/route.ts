@@ -31,6 +31,7 @@ export async function POST(
     );
   }
 
+  const soldVia = product.soldVia;
   const { getOrCreateSiteSettings } = await import(
     "@/lib/models/SiteSettings"
   );
@@ -39,6 +40,20 @@ export async function POST(
   product.soldVia = null;
   product.soldAt = null;
   await product.save();
+
+  if (soldVia === "sparesx") {
+    try {
+      const { User } = await import("@/lib/models/User");
+      await User.updateOne(
+        { _id: auth.id, completedSales: { $gt: 0 } },
+        { $inc: { completedSales: -1 } },
+      );
+      const { recomputeUserBadges } = await import("@/lib/badges/engine");
+      void recomputeUserBadges(auth.id);
+    } catch (err) {
+      console.warn("[relist] completedSales rollback failed:", err);
+    }
+  }
 
   try {
     const { revalidateListingCaches } = await import(

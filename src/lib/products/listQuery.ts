@@ -397,6 +397,11 @@ export async function fetchProductList(
   const sellerResolution = await resolveSellerIds({ city, sellerType, nearby });
   if (sellerResolution) {
     query.technician = { $in: sellerResolution.ids || [] };
+  } else {
+    const { loadBlockedTechnicianObjectIds, technicianNotIn } = await import(
+      "@/lib/users/blockedSellers"
+    );
+    Object.assign(query, technicianNotIn(await loadBlockedTechnicianObjectIds()));
   }
 
   if (andClauses.length > 0) {

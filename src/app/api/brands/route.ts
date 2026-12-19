@@ -11,10 +11,43 @@ export async function GET(req: NextRequest) {
 
     const brands = await CategoryBrand.find({ isActive: true })
       .select(includeModels ? "name slug logo models" : "name slug logo")
-      .sort({ name: 1 })
+      .sort({ name: 1, slug: 1 })
       .lean();
 
-    return NextResponse.json({ brands }, { status: 200 });
+    const uniqueBrands: typeof brands = [];
+    const seen = new Set<string>();
+    for (const brand of brands) {
+      const key = brand.name.trim().toLowerCase();
+      if (seen.has(key)) {
+        if (includeModels) {
+          const existing = uniqueBrands.find(
+            (item) => item.name.trim().toLowerCase() === key,
+          );
+          if (existing) {
+            const models = [...(existing.models || [])];
+            const modelKeys = new Set(
+              models.map(
+                (model) =>
+                  `${model.name}::${model.modelNumber || ""}`.toLowerCase(),
+              ),
+            );
+            for (const model of brand.models || []) {
+              const modelKey =
+                `${model.name}::${model.modelNumber || ""}`.toLowerCase();
+              if (modelKeys.has(modelKey)) continue;
+              modelKeys.add(modelKey);
+              models.push(model);
+            }
+            existing.models = models;
+          }
+        }
+        continue;
+      }
+      seen.add(key);
+      uniqueBrands.push(brand);
+    }
+
+    return NextResponse.json({ brands: uniqueBrands }, { status: 200 });
   } catch (error: unknown) {
     console.error("[brands]", error);
     return NextResponse.json(

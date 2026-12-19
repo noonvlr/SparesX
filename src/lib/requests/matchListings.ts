@@ -77,7 +77,13 @@ export async function matchListingsForRequest(
     deviceTypeId = deviceTypeId || resolved.deviceTypeId || null;
   }
 
-  const query: Record<string, unknown> = { status: "approved" };
+  const { loadBlockedTechnicianObjectIds, technicianNotIn } = await import(
+    "@/lib/users/blockedSellers"
+  );
+  const query: Record<string, unknown> = {
+    status: "approved",
+    ...technicianNotIn(await loadBlockedTechnicianObjectIds()),
+  };
   const and: Record<string, unknown>[] = [];
 
   if (brandId) {

@@ -82,7 +82,12 @@ export type PublicProfileBundle = {
  */
 export async function fetchPublicProfile(
   id: string,
-  opts: { includeRatings?: boolean; ratingLimit?: number } = {},
+  opts: {
+    includeRatings?: boolean;
+    ratingLimit?: number;
+    listingLimit?: number;
+    listingSkip?: number;
+  } = {},
 ): Promise<PublicProfileBundle | null> {
   if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
 
@@ -105,7 +110,8 @@ export async function fetchPublicProfile(
         "slug name price images brand partType deviceModel category deviceCategory condition priceNegotiable createdAt",
       )
       .sort({ createdAt: -1 })
-      .limit(24)
+      .skip(Math.max(0, opts.listingSkip || 0))
+      .limit(Math.min(96, Math.max(1, opts.listingLimit || 24)))
       .lean(),
     Product.countDocuments({ technician: id, status: "approved" }),
   ]);

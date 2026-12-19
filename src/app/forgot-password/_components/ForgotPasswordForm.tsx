@@ -42,9 +42,8 @@ export default function ForgotPasswordForm() {
 
       if (res.ok) {
         setSuccess(
-          isResend
-            ? `OTP resent to ${email}. Check inbox and spam.`
-            : `OTP sent to ${email}. Check inbox and spam.`,
+          data.message ||
+            "If an account exists for that email, a verification code has been sent. Check inbox and spam.",
         );
         setStep("otp");
         resend.restart(120);

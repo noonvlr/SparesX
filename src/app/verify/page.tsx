@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { safeNextPath } from "@/lib/auth/postAuthRedirect";
 import { showToast } from "@/components/ToastHost";
 import { useOtpResendCooldown } from "@/hooks/useOtpResendCooldown";
 import { AuthPage } from "@/components/layout";
@@ -29,6 +30,13 @@ type Status = {
 
 export default function VerifyPage() {
   const router = useRouter();
+  const [nextPath, setNextPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNextPath(
+      safeNextPath(new URLSearchParams(window.location.search).get("next")),
+    );
+  }, []);
   const [status, setStatus] = useState<Status | null>(null);
   const [phoneOtp, setPhoneOtp] = useState("");
   const [emailOtp, setEmailOtp] = useState("");
@@ -42,7 +50,10 @@ export default function VerifyPage() {
 
   const load = useCallback(async () => {
     if (!isLoggedInClient()) {
-      router.replace(`/login?next=${encodeURIComponent("/verify")}`);
+      const verifyPath = nextPath
+        ? `/verify?next=${encodeURIComponent(nextPath)}`
+        : "/verify";
+      router.replace(`/login?next=${encodeURIComponent(verifyPath)}`);
       return;
     }
     setLoading(true);
@@ -59,7 +70,7 @@ export default function VerifyPage() {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [router, nextPath]);
 
   useEffect(() => {
     void load();
@@ -324,10 +335,10 @@ export default function VerifyPage() {
         {status?.phoneVerified ? (
           <div className="mt-6">
             <Link
-              href="/technician/products/new"
+              href={nextPath || "/technician/products/new"}
               className={cn(buttonVariants())}
             >
-              Continue to post a listing
+              {nextPath ? "Continue" : "Continue to post a listing"}
             </Link>
           </div>
         ) : null}

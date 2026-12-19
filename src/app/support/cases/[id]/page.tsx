@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { PageHeader, Card } from "@/components/ui/Card";
 import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Textarea } from "@/components/ui/Input";
 import { authFetch, isLoggedInClient } from "@/lib/auth/clientAuth";
 import { ReportContextCard } from "@/components/support/ReportContextCard";
 import UploadedImage from "@/components/ui/UploadedImage";
@@ -15,6 +17,9 @@ export default function SupportCaseDetailPage() {
   const [ticket, setTicket] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
+  const [replyError, setReplyError] = useState("");
 
   useEffect(() => {
     if (!isLoggedInClient()) {
@@ -116,6 +121,58 @@ export default function SupportCaseDetailPage() {
             <Alert tone="info" title="Support reply">
               <p className="whitespace-pre-wrap">{ticket.adminReply}</p>
             </Alert>
+          ) : null}
+          {Array.isArray(ticket.userFollowUps) && ticket.userFollowUps.length > 0
+            ? ticket.userFollowUps.map(
+                (row: { body?: string; createdAt?: string }, index: number) => (
+                  <Alert key={`${row.createdAt || index}`} title="Your reply">
+                    <p className="whitespace-pre-wrap">{row.body}</p>
+                  </Alert>
+                ),
+              )
+            : null}
+          {ticket.status !== "resolved" && ticket.status !== "closed" ? (
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setSending(true);
+                setReplyError("");
+                authFetch(`/api/support/${params.id}`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ message: reply }),
+                })
+                  .then(async (res) => {
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      setReplyError(data.message || "Could not send reply");
+                      return;
+                    }
+                    setTicket(data.ticket);
+                    setReply("");
+                  })
+                  .catch(() => setReplyError("Could not send reply"))
+                  .finally(() => setSending(false));
+              }}
+            >
+              <Textarea
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                placeholder={
+                  ticket.status === "waiting_user"
+                    ? "Support asked for more details. Reply here."
+                    : "Add more details for support"
+                }
+                rows={4}
+              />
+              {replyError ? (
+                <p className="text-sm text-[var(--danger)]">{replyError}</p>
+              ) : null}
+              <Button type="submit" loading={sending} disabled={reply.trim().length < 4}>
+                Send reply
+              </Button>
+            </form>
           ) : null}
         </Card>
       </div>

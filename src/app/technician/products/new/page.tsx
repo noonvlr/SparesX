@@ -219,14 +219,25 @@ function AddProductForm() {
   // Fetch all static data on mount
   useEffect(() => {
     const checkPhone = async () => {
+      const next = `/technician/products/new${
+        searchParams.toString() ? `?${searchParams.toString()}` : ""
+      }`;
       if (!isLoggedInClient()) {
-        router.replace(`/login?next=${encodeURIComponent("/technician/products/new")}`);
+        router.replace(`/login?next=${encodeURIComponent(next)}`);
         return;
       }
       try {
         const res = await authFetch("/api/auth/verify/status");
-        const data = await res.json();
-        if (!res.ok || !data.phoneVerified) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          router.replace(`/login?next=${encodeURIComponent(next)}`);
+          return;
+        }
+        if (!res.ok) {
+          setPhoneGate("blocked");
+          return;
+        }
+        if (!data.phoneVerified) {
           setPhoneGate("blocked");
           return;
         }
@@ -236,7 +247,7 @@ function AddProductForm() {
       }
     };
     void checkPhone();
-  }, [router]);
+  }, [router, searchParams]);
 
   // Fetch device types + conditions on mount; part types load per device
   useEffect(() => {

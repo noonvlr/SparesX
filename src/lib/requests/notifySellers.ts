@@ -34,6 +34,13 @@ async function findCatalogOpportunitySellers(params: {
         $ne: toOid(params.excludeUserId),
       },
     },
+    ...(await (async () => {
+      const { loadBlockedTechnicianObjectIds } = await import(
+        "@/lib/users/blockedSellers"
+      );
+      const blocked = await loadBlockedTechnicianObjectIds();
+      return blocked.length ? [{ technician: { $nin: blocked } }] : [];
+    })()),
   ];
   const or: Record<string, unknown>[] = [];
 

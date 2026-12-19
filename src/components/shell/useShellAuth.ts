@@ -57,14 +57,18 @@ export function useShellAuth() {
 
   // Admin support unread badge — poll + listen for inbox updates
   useEffect(() => {
-    if (!isAuthenticated || userRole !== "admin") {
+    if (!isAuthenticated) {
       setSupportUnread(0);
       return;
     }
 
     const fetchUnread = async () => {
       try {
-        const res = await authFetch("/api/admin/support/unread-count");
+        const res = await authFetch(
+          userRole === "admin"
+            ? "/api/admin/support/unread-count"
+            : "/api/support",
+        );
         const data = await res.json();
         if (res.ok) setSupportUnread(data.unreadCount || 0);
       } catch {

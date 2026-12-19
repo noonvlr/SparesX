@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
     48,
     Math.max(1, parseInt(searchParams.get("limit") || "24", 10) || 24),
   );
+  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+  const search = searchParams.get("q")?.trim() || searchParams.get("search")?.trim();
 
   const filter: Record<string, unknown> = {
     role: "technician",
@@ -30,13 +32,21 @@ export async function GET(req: NextRequest) {
       ),
     };
   }
+  if (search) {
+    filter.name = {
+      $regex: search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i",
+    };
+  }
 
+  const total = await User.countDocuments(filter);
   const sellers = await User.find(filter)
     .select(
-      "name createdAt phoneVerified emailVerified kycVerified businessVerified addressVerified isTrusted trustScore activeBadgeKeys specialBadgeKeys role city state averageRating ratingCount responseRate chatInboundOpportunities",
+      "name profilePicture createdAt phoneVerified emailVerified kycVerified businessVerified addressVerified isTrusted trustScore activeBadgeKeys specialBadgeKeys role city state averageRating ratingCount responseRate chatInboundOpportunities",
     )
     .sort({ createdAt: -1 })
-    .limit(limit * (preferred ? 2 : 1));
+    .skip((page - 1) * limit)
+    .limit(limit);
 
   const { pickTrustFields } = await import("@/lib/trust");
   const { isSameCity } = await import("@/lib/geo/nearbyCities");
@@ -55,7 +65,10 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json(
     {
-      sellers: mapped.slice(0, limit),
+      sellers: mapped,
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / limit)),
       city: preferred || null,
       nearby: Boolean(city && nearby),
     },

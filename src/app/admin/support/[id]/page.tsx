@@ -225,6 +225,21 @@ export default function AdminSupportCasePage() {
             <p className="text-sm whitespace-pre-wrap border border-[var(--border)] rounded-[var(--radius)] p-3 bg-[var(--surface-2)]">
               {ticket.message}
             </p>
+            {Array.isArray(ticket.userFollowUps) && ticket.userFollowUps.length > 0 ? (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold">Reporter follow-ups</p>
+                {ticket.userFollowUps.map(
+                  (row: { body?: string; createdAt?: string }, index: number) => (
+                    <p
+                      key={`${row.createdAt || index}`}
+                      className="text-sm whitespace-pre-wrap border border-[var(--border)] rounded-[var(--radius)] p-3"
+                    >
+                      {row.body}
+                    </p>
+                  ),
+                )}
+              </div>
+            ) : null}
             {Array.isArray(ticket.attachments) && ticket.attachments.length > 0 ? (
               <div>
                 <p className="text-sm font-semibold mb-2">Evidence</p>

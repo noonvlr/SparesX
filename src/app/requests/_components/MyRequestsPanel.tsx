@@ -102,9 +102,11 @@ export default function MyRequestsPanel() {
           ...prev,
           [requestId]: data.matches || [],
         }));
+      } else {
+        setError(data.message || "Could not load matching listings");
       }
     } catch {
-      // ignore
+      setError("Could not load matching listings");
     } finally {
       setLoadingMatches(null);
     }

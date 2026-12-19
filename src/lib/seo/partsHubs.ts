@@ -37,7 +37,7 @@ export {
  */
 const readCachedRawPartsHubGroups = unstable_cache(
   loadRawPartsHubGroups,
-  ["parts-seo-raw-hubs-v1"],
+  ["parts-seo-raw-hubs-v2"],
   { revalidate: 3600 },
 );
 
@@ -149,6 +149,11 @@ export async function loadPartsHubLeafListings(params: {
   const limit = Math.min(48, Math.max(1, params.limit ?? 24));
   await connectDB();
 
+  const { loadBlockedTechnicianObjectIds, technicianNotIn } = await import(
+    "@/lib/users/blockedSellers"
+  );
+  const blocked = technicianNotIn(await loadBlockedTechnicianObjectIds());
+
   const filter =
     membership.rawGroups.length === 1
       ? {
@@ -156,9 +161,11 @@ export async function loadPartsHubLeafListings(params: {
           partType: membership.rawGroups[0].partType,
           brand: membership.rawGroups[0].brand,
           deviceModel: membership.rawGroups[0].deviceModel,
+          ...blocked,
         }
       : {
           status: "approved" as const,
+          ...blocked,
           $or: membership.rawGroups.map((group) => ({
             partType: group.partType,
             brand: group.brand,

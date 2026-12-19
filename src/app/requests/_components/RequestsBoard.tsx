@@ -122,6 +122,9 @@ export default function RequestsBoard({
   const [categoryFacets, setCategoryFacets] = useState(initialCategoryFacets);
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
   const [searchInput, setSearchInput] = useState(initialQuery);
   const [search, setSearch] = useState(initialQuery.trim());
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -153,7 +156,10 @@ export default function RequestsBoard({
   }, [searchParams]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -193,22 +199,52 @@ export default function RequestsBoard({
   ) => {
     if (!silent) setLoading(true);
     setIsAuthenticated(isLoggedInClient());
-    const params = new URLSearchParams({ status: "open", limit: "50" });
+    const params = new URLSearchParams({
+      status: "open",
+      limit: "50",
+      page: String(page),
+    });
     if (query) params.set("search", query);
     if (category) params.set("category", category);
 
     try {
       const res = await authFetch(`/api/requests?${params.toString()}`);
-      const data = await res.json();
-      setRequests(data.requests || []);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoadError(data.message || "Could not refresh requests");
+        return;
+      }
+      let nextRequests: PartRequest[] = data.requests || [];
+      if (
+        focusId &&
+        page === 1 &&
+        !nextRequests.some((item) => item._id === focusId)
+      ) {
+        try {
+          const focusRes = await authFetch(
+            `/api/requests/${encodeURIComponent(focusId)}`,
+          );
+          if (focusRes.ok) {
+            const focusData = await focusRes.json();
+            const focused = focusData.request || focusData;
+            if (focused?._id && focused.status === "open") {
+              nextRequests = [focused, ...nextRequests];
+            }
+          }
+        } catch {
+          // keep the current page
+        }
+      }
+      setRequests(nextRequests);
       setTotal(data.total || 0);
+      setPages(Math.max(1, data.pages || 1));
       if (Array.isArray(data.categoryFacets)) {
         setCategoryFacets(data.categoryFacets);
       }
       setIsAuthenticated(!!data.isAuthenticated || isLoggedInClient());
+      setLoadError("");
     } catch {
-      setRequests([]);
-      setTotal(0);
+      setLoadError("Could not refresh requests");
     } finally {
       setLoading(false);
     }
@@ -219,15 +255,16 @@ export default function RequestsBoard({
   const isFirstLoad = useRef(true);
   useEffect(() => {
     if (tab !== "browse") return;
-    const silent = isFirstLoad.current && !search && !categoryFilter;
+    const silent = isFirstLoad.current && !search && !categoryFilter && page === 1;
     isFirstLoad.current = false;
     loadRequests(search, categoryFilter, silent);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, categoryFilter, tab]);
+  }, [search, categoryFilter, tab, page]);
 
   const selectCategoryChip = (name: string) => {
     const next = categoryFilter.toLowerCase() === name.toLowerCase() ? "" : name;
     setCategoryFilter(next);
+    setPage(1);
   };
 
   const openRequestContact = async (request: PartRequest) => {
@@ -486,6 +523,20 @@ export default function RequestsBoard({
             </Button>
           </div>
 
+          {loadError ? (
+            <Card className="mb-3 border-[var(--danger)]/30">
+              <p className="text-sm text-[var(--danger)]">{loadError}</p>
+              <Button
+                type="button"
+                size="sm"
+                className="mt-3"
+                onClick={() => void loadRequests(search, categoryFilter)}
+              >
+                Retry
+              </Button>
+            </Card>
+          ) : null}
+
           {loading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
@@ -585,6 +636,31 @@ export default function RequestsBoard({
               })}
             </div>
           )}
+          {pages > 1 ? (
+            <div className="mt-4 flex items-center justify-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <span className="text-sm text-[var(--muted)]">
+                Page {page} of {pages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= pages || loading}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -634,7 +710,9 @@ export default function RequestsBoard({
             <Button
               type="button"
               onClick={() =>
-                router.push(`/login?next=${encodeURIComponent("/requests")}`)
+                router.push(
+                  `/login?next=${encodeURIComponent(`/requests?${searchParams.toString()}`)}`,
+                )
               }
             >
               Login
@@ -644,7 +722,7 @@ export default function RequestsBoard({
               variant="secondary"
               onClick={() =>
                 router.push(
-                  `/register?next=${encodeURIComponent("/requests")}`,
+                  `/register?next=${encodeURIComponent(`/requests?${searchParams.toString()}`)}`,
                 )
               }
             >

@@ -3,6 +3,8 @@ import Link from "next/link";
 import TrustBadges from "@/components/TrustBadges";
 import StarRatingDisplay from "@/components/StarRatingDisplay";
 import { Card, EmptyState, PageHeader } from "@/components/ui/Card";
+import UploadedImage from "@/components/ui/UploadedImage";
+import TechniciansDirectoryFilters from "./_components/TechniciansDirectoryFilters";
 import { SITE_NAME } from "@/lib/seo/site";
 import { connectDB } from "@/lib/db/connect";
 import { User } from "@/lib/models/User";
@@ -68,10 +70,13 @@ export async function generateMetadata({
 async function loadTechnicians(opts: {
   city?: string;
   nearby?: boolean;
+  search?: string;
+  page?: number;
   limit?: number;
 }) {
   await connectDB();
   const limit = Math.min(48, Math.max(1, opts.limit || 24));
+  const page = Math.max(1, opts.page || 1);
   const filter: Record<string, unknown> = {
     role: "technician",
     isBlocked: false,
@@ -89,13 +94,21 @@ async function loadTechnicians(opts: {
       ),
     };
   }
+  if (opts.search?.trim()) {
+    filter.name = {
+      $regex: opts.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i",
+    };
+  }
 
+  const total = await User.countDocuments(filter);
   const docs = await User.find(filter)
     .select(
-      "name createdAt phoneVerified emailVerified kycVerified businessVerified addressVerified isTrusted trustScore activeBadgeKeys specialBadgeKeys role city state averageRating ratingCount responseRate chatInboundOpportunities",
+      "name profilePicture createdAt phoneVerified emailVerified kycVerified businessVerified addressVerified isTrusted trustScore activeBadgeKeys specialBadgeKeys role city state averageRating ratingCount responseRate chatInboundOpportunities",
     )
     .sort({ createdAt: -1 })
-    .limit(limit * (preferred ? 2 : 1));
+    .skip((page - 1) * limit)
+    .limit(limit);
 
   let mapped = docs.map((s) => ({
     ...s.toObject(),
@@ -109,7 +122,12 @@ async function loadTechnicians(opts: {
     );
   }
 
-  return mapped.slice(0, limit);
+  return {
+    technicians: mapped,
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / limit)),
+  };
 }
 
 export default async function TechniciansPage({
@@ -121,12 +139,28 @@ export default async function TechniciansPage({
   const city = firstParam(raw.city);
   const nearby =
     firstParam(raw.nearby) === "1" || firstParam(raw.nearby) === "true";
+  const search = firstParam(raw.q) || firstParam(raw.search) || "";
+  const page = Math.max(1, parseInt(firstParam(raw.page) || "1", 10) || 1);
 
-  let technicians: Awaited<ReturnType<typeof loadTechnicians>> = [];
+  let technicians: Awaited<
+    ReturnType<typeof loadTechnicians>
+  >["technicians"] = [];
+  let total = 0;
+  let pages = 1;
+  let loadError = "";
   try {
-    technicians = await loadTechnicians({ city, nearby, limit: 24 });
+    const result = await loadTechnicians({
+      city,
+      nearby,
+      search,
+      page,
+      limit: 24,
+    });
+    technicians = result.technicians;
+    total = result.total;
+    pages = result.pages;
   } catch {
-    technicians = [];
+    loadError = "Could not load technicians right now.";
   }
 
   return (
@@ -136,31 +170,54 @@ export default async function TechniciansPage({
           title="Technicians"
           description="Look for verification (teal), reputation (gold), and special (purple) badges when choosing a technician."
         />
-        {city ? (
+        <TechniciansDirectoryFilters
+          city={city}
+          nearby={nearby}
+          search={search}
+        />
+        {city || search ? (
           <p className="mb-4 text-sm text-[var(--muted)]">
-            Showing technicians in {city}
-            {nearby ? " and nearby cities" : ""}.{" "}
+            {total} technician{total === 1 ? "" : "s"}
+            {city ? ` in ${city}` : ""}
+            {nearby && city ? " and nearby cities" : ""}
+            {search ? ` matching “${search}”` : ""}.{" "}
             <Link
               href="/technicians"
               className="text-[var(--brand)] font-medium"
             >
-              Clear city filter
+              Clear filters
             </Link>
           </p>
         ) : null}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {technicians.length === 0 ? (
+          {loadError ? (
+            <EmptyState
+              className="col-span-full rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)]"
+              title="Could not load technicians"
+              description={loadError}
+            />
+          ) : technicians.length === 0 ? (
             <EmptyState
               className="col-span-full rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)]"
               title="No technicians found yet"
-              description="Check back soon as technicians join SparesX."
+              description="Try another city or name, or check back as technicians join SparesX."
             />
           ) : (
             technicians.map((tech) => (
               <Card key={String(tech._id)} hover className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
+                  <div className="flex items-start gap-3">
+                    {tech.profilePicture ? (
+                      <UploadedImage
+                        src={tech.profilePicture}
+                        alt=""
+                        width={48}
+                        height={48}
+                        className="h-12 w-12 rounded-full object-cover border border-[var(--border)]"
+                      />
+                    ) : null}
+                    <div>
                     <Link
                       href={`/u/${tech._id}`}
                       className="text-lg font-semibold text-[var(--ink)] hover:text-[var(--brand-hover)]"
@@ -184,6 +241,7 @@ export default async function TechniciansPage({
                         Usually replies within 24h ({tech.responseRate}%)
                       </p>
                     ) : null}
+                    </div>
                   </div>
                   <TrustBadges
                     density="compact"
@@ -218,6 +276,39 @@ export default async function TechniciansPage({
             ))
           )}
         </div>
+        {pages > 1 ? (
+          <div className="mt-6 flex items-center justify-center gap-3 text-sm">
+            {page > 1 ? (
+              <Link
+                href={`/technicians?${new URLSearchParams({
+                  ...(city ? { city } : {}),
+                  ...(nearby ? { nearby: "1" } : {}),
+                  ...(search ? { q: search } : {}),
+                  page: String(page - 1),
+                }).toString()}`}
+                className="text-[var(--brand)] font-medium"
+              >
+                Previous
+              </Link>
+            ) : null}
+            <span className="text-[var(--muted)]">
+              Page {page} of {pages}
+            </span>
+            {page < pages ? (
+              <Link
+                href={`/technicians?${new URLSearchParams({
+                  ...(city ? { city } : {}),
+                  ...(nearby ? { nearby: "1" } : {}),
+                  ...(search ? { q: search } : {}),
+                  page: String(page + 1),
+                }).toString()}`}
+                className="text-[var(--brand)] font-medium"
+              >
+                Next
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </section>
     </main>
   );

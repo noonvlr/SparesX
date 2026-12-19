@@ -85,11 +85,27 @@ export default async function HomePage() {
   ] = await Promise.all([
       loadHomepageFeatured(6),
       findPublicCategories({ dedupeByName: true }),
-      Product.aggregate<{ _id: string; count: number }>([
-        { $match: { status: "approved", partType: { $nin: [null, ""] } } },
-        { $group: { _id: "$partType", count: { $sum: 1 } } },
-      ]),
-      Product.countDocuments({ status: "approved" }),
+      (async () => {
+        const { excludeBlockedSellers } = await import(
+          "@/lib/users/blockedSellers"
+        );
+        const match = await excludeBlockedSellers({
+          status: "approved",
+          partType: { $nin: [null, ""] },
+        });
+        return Product.aggregate<{ _id: string; count: number }>([
+          { $match: match },
+          { $group: { _id: "$partType", count: { $sum: 1 } } },
+        ]);
+      })(),
+      (async () => {
+        const { excludeBlockedSellers } = await import(
+          "@/lib/users/blockedSellers"
+        );
+        return Product.countDocuments(
+          await excludeBlockedSellers({ status: "approved" }),
+        );
+      })(),
       RequestModel.countDocuments({ status: "open" }),
     ]);
 

@@ -22,18 +22,30 @@ export async function GET(
 
     await connectDB();
 
-    const query: { slug: string; isActive: boolean; category?: string } = {
+    const slugQuery: { slug: string; isActive: boolean; category?: string } = {
       slug: slug.toLowerCase(),
       isActive: true,
     };
-    if (category) query.category = category;
+    if (category) slugQuery.category = category;
 
-    const brands = await CategoryBrand.find(query)
+    let brands = await CategoryBrand.find(slugQuery)
       .select("name slug category models")
       .lean();
 
     if (!brands.length) {
       return NextResponse.json({ message: "Brand not found" }, { status: 404 });
+    }
+
+    // Same brand name can exist in multiple device categories with different
+    // slugs (Apple vs Apple laptop). When browsing without a device filter,
+    // return models from every matching catalog row.
+    if (!category) {
+      brands = await CategoryBrand.find({
+        name: brands[0].name,
+        isActive: true,
+      })
+        .select("name slug category models")
+        .lean();
     }
 
     const seen = new Set<string>();

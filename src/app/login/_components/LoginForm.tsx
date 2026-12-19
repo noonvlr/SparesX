@@ -47,6 +47,8 @@ export default function LoginForm() {
       } else {
         setError(data.message || "Login failed");
       }
+    } catch {
+      setError("Network error. Please try again.");
     } finally {
       setLoading(false);
     }

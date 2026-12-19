@@ -130,7 +130,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 }
 
 async function loadProductEntries(): Promise<MetadataRoute.Sitemap> {
-  const products = await Product.find({ status: "approved" })
+  const { excludeBlockedSellers } = await import("@/lib/users/blockedSellers");
+  const products = await Product.find(
+    await excludeBlockedSellers({ status: "approved" }),
+  )
     .select("_id slug updatedAt tags")
     .sort({ updatedAt: -1 })
     .limit(PRODUCT_LIMIT)
@@ -202,9 +205,11 @@ async function loadPartsEntries(): Promise<MetadataRoute.Sitemap> {
 }
 
 async function loadSellerEntries(): Promise<MetadataRoute.Sitemap> {
-  const activeSellerIds = await Product.distinct("technician", {
-    status: "approved",
-  });
+  const { excludeBlockedSellers } = await import("@/lib/users/blockedSellers");
+  const activeSellerIds = await Product.distinct(
+    "technician",
+    await excludeBlockedSellers({ status: "approved" }),
+  );
   const sellers = await User.find({
     _id: { $in: activeSellerIds },
     isBlocked: { $ne: true },

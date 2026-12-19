@@ -35,8 +35,13 @@ export default function MyProductsPage() {
       return;
     }
     authFetch("/api/technician/products")
-      .then((res) => res.json())
-      .then((data) => {
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError(data.message || "Failed to load products");
+          setLoading(false);
+          return;
+        }
         setProducts(data.products || []);
         setLoading(false);
       })
@@ -151,11 +156,16 @@ export default function MyProductsPage() {
       setProducts((prev) =>
         prev.map((p) =>
           p._id === productId
-            ? { ...p, status: "approved", soldVia: null, soldAt: null }
+            ? {
+                ...p,
+                status: data.product?.status || "approved",
+                soldVia: null,
+                soldAt: null,
+              }
             : p,
         ),
       );
-      setTab("active");
+      setTab(data.product?.status === "pending" ? "pending" : "active");
     } catch {
       alert("Failed to relist product");
     } finally {

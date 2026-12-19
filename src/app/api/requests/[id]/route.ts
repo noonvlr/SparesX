@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/connect";
 import { RequestModel } from "@/lib/models/Request";
 import { errorResponse, isAuthError, requireUser } from "@/lib/auth/requireUser";
+import { getOptionalUser } from "@/lib/auth/getOptionalUser";
+import { openRequestActiveFilter } from "@/lib/requests/expiry";
 
 function isOwner(doc: { userId?: unknown }, userId: string) {
   return String(doc.userId || "") === String(userId);
@@ -11,8 +13,7 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await requireUser(req);
-  if (isAuthError(user)) return user;
+  const user = await getOptionalUser(req);
 
   try {
     const { id } = await params;
@@ -22,9 +23,39 @@ export async function GET(
       return NextResponse.json({ message: "Request not found" }, { status: 404 });
     }
 
-    const isAdmin = user.role === "admin";
-    if (!isAdmin && !isOwner(requestDoc as any, user.id)) {
-      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    const isAdmin = user?.role === "admin";
+    const owner = !!user?.id && isOwner(requestDoc as any, user.id);
+    if (!isAdmin && !owner) {
+      const active = await RequestModel.exists({
+        _id: id,
+        status: "open",
+        ...openRequestActiveFilter(),
+      });
+      if (!active) {
+        return NextResponse.json({ message: "Request not found" }, { status: 404 });
+      }
+      const row = requestDoc as unknown as Record<string, unknown> & {
+        email?: string;
+        phone?: string;
+        userId?: unknown;
+      };
+      const { email, phone, userId, ...rest } = row;
+      const requesterId =
+        user?.id && userId ? String(userId) : undefined;
+      return NextResponse.json(
+        {
+          request: {
+            ...rest,
+            email: undefined,
+            phone: undefined,
+            userId: undefined,
+            requesterId,
+            canMessage: Boolean(requesterId),
+            hasContact: Boolean(requesterId),
+          },
+        },
+        { status: 200 },
+      );
     }
 
     return NextResponse.json({ request: requestDoc }, { status: 200 });

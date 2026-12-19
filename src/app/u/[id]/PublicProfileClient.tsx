@@ -57,16 +57,20 @@ export default function PublicProfileClient({
   initialProfile,
   initialListings,
   initialRatings,
+  initialListingCount,
 }: {
   userId: string;
   initialProfile: PublicProfile;
   initialListings: ProductCardData[];
   initialRatings: RatingRow[];
+  initialListingCount: number;
 }) {
   const router = useRouter();
   const [profile, setProfile] = useState<PublicProfile | null>(initialProfile);
   const [listings, setListings] =
     useState<ProductCardData[]>(initialListings);
+  const [listingCount, setListingCount] = useState(initialListingCount);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [isOwn, setIsOwn] = useState(false);
   const [error, setError] = useState("");
   const [ratings, setRatings] = useState<RatingRow[]>(initialRatings);
@@ -84,6 +88,9 @@ export default function PublicProfileClient({
         const data = await res.json();
         if (data.profile) setProfile(data.profile);
         if (data.listings) setListings(data.listings);
+        if (typeof data.meta?.listingCount === "number") {
+          setListingCount(data.meta.listingCount);
+        }
         setIsOwn(!!data.meta?.isOwnProfile);
       })
       .catch(() => {});
@@ -334,7 +341,7 @@ export default function PublicProfileClient({
               Active listings
             </h2>
             <span className="text-xs text-[var(--muted)]">
-              {listings.length} item{listings.length === 1 ? "" : "s"}
+              {listingCount} item{listingCount === 1 ? "" : "s"}
             </span>
           </div>
           {listings.length === 0 ? (
@@ -349,6 +356,32 @@ export default function PublicProfileClient({
               ))}
             </div>
           )}
+          {listingCount > listings.length ? (
+            <div className="mt-4 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                loading={loadingMore}
+                onClick={() => {
+                  setLoadingMore(true);
+                  authFetch(
+                    `/api/users/${userId}/public?listingsLimit=96`,
+                  )
+                    .then(async (res) => {
+                      if (!res.ok) return;
+                      const data = await res.json();
+                      if (data.listings) setListings(data.listings);
+                      if (typeof data.meta?.listingCount === "number") {
+                        setListingCount(data.meta.listingCount);
+                      }
+                    })
+                    .finally(() => setLoadingMore(false));
+                }}
+              >
+                See all listings
+              </Button>
+            </div>
+          ) : null}
         </section>
       </section>
 

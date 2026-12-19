@@ -189,7 +189,7 @@ export async function PATCH(
             0,
             120,
           ),
-          href: "/support/cases",
+          href: `/support/cases/${String(ticket._id)}`,
           meta: { ticketId: String(ticket._id) },
         });
 

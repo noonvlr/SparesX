@@ -42,6 +42,8 @@ export interface ISupportRequest extends Document {
   priority: SupportPriority;
   caseNumber?: string;
   adminReply?: string;
+  /** Follow-up messages from the reporter after the case is opened. */
+  userFollowUps?: { body: string; createdAt: Date }[];
   /** Listed seller / user being reported */
   reportedUser?: Types.ObjectId;
   /**
@@ -121,6 +123,12 @@ const SupportRequestSchema: Schema<ISupportRequest> = new Schema(
     },
     caseNumber: { type: String, trim: true, unique: true, sparse: true },
     adminReply: { type: String, trim: true, maxlength: 4000 },
+    userFollowUps: [
+      {
+        body: { type: String, required: true, trim: true, maxlength: 4000 },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
     reportedUser: { type: Schema.Types.ObjectId, ref: "User", index: true },
     complaintUpheld: { type: Boolean, default: null },
     product: { type: Schema.Types.ObjectId, ref: "Product", index: true },

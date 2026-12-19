@@ -53,17 +53,19 @@ export default function NotificationsPage() {
   async function markAllRead() {
     setMarking(true);
     try {
-      await authFetch("/api/notifications", {
+      const res = await authFetch("/api/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ all: true }),
       });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => ({}));
       setItems((prev) =>
         prev.map((n) => ({ ...n, readAt: n.readAt || new Date().toISOString() })),
       );
       window.dispatchEvent(
         new CustomEvent("sparesx-notifications-updated", {
-          detail: { unreadCount: 0 },
+          detail: { unreadCount: data.unreadCount ?? 0 },
         }),
       );
     } finally {
@@ -149,14 +151,51 @@ export default function NotificationsPage() {
               </div>
             );
 
+            async function markRead() {
+              if (n.readAt) return;
+              try {
+                const res = await authFetch("/api/notifications", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ ids: [n._id] }),
+                });
+                if (!res.ok) return;
+                const data = await res.json().catch(() => ({}));
+                setItems((prev) =>
+                  prev.map((item) =>
+                    item._id === n._id
+                      ? { ...item, readAt: new Date().toISOString() }
+                      : item,
+                  ),
+                );
+                window.dispatchEvent(
+                  new CustomEvent("sparesx-notifications-updated", {
+                    detail: { unreadCount: data.unreadCount ?? 0 },
+                  }),
+                );
+              } catch {
+                // keep unread if the mark-read call fails
+              }
+            }
+
             return (
               <li key={n._id}>
                 {n.href ? (
-                  <Link href={n.href} className="block hover:opacity-95">
+                  <Link
+                    href={n.href}
+                    className="block hover:opacity-95"
+                    onClick={() => void markRead()}
+                  >
                     {content}
                   </Link>
                 ) : (
-                  content
+                  <button
+                    type="button"
+                    className="block w-full text-left"
+                    onClick={() => void markRead()}
+                  >
+                    {content}
+                  </button>
                 )}
               </li>
             );

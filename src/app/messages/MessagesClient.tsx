@@ -15,6 +15,10 @@ export default function MessagesClient() {
   const productId = searchParams.get("product") || undefined;
   const openId = searchParams.get("open");
   const [authed, setAuthed] = useState<boolean | null>(null);
+  const messagesNext = (() => {
+    const qs = searchParams.toString();
+    return qs ? `/messages?${qs}` : "/messages";
+  })();
 
   useEffect(() => {
     let cancelled = false;
@@ -61,7 +65,7 @@ export default function MessagesClient() {
             Login to chat with sellers and buyers.
           </p>
           <Link
-            href={`/login?next=${encodeURIComponent("/messages")}`}
+            href={`/login?next=${encodeURIComponent(messagesNext)}`}
             className="inline-block px-5 py-2.5 rounded-xl bg-[var(--brand)] text-[var(--ink-inverse)] font-semibold"
           >
             Login

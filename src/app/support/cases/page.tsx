@@ -33,6 +33,7 @@ export default function SupportCasesPage() {
   const router = useRouter();
   const [tickets, setTickets] = useState<CaseRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!isLoggedInClient()) {
@@ -40,9 +41,16 @@ export default function SupportCasesPage() {
       return;
     }
     authFetch("/api/support")
-      .then((r) => r.json())
-      .then((data) => setTickets(data.tickets || []))
-      .catch(() => setTickets([]))
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          setError(data.message || "Could not load support cases");
+          return;
+        }
+        setTickets(data.tickets || []);
+        setError("");
+      })
+      .catch(() => setError("Could not load support cases"))
       .finally(() => setLoading(false));
   }, [router]);
 
@@ -63,6 +71,8 @@ export default function SupportCasesPage() {
         <Card className="p-0 overflow-hidden">
           {loading ? (
             <p className="p-6 text-sm text-[var(--muted)]">Loading…</p>
+          ) : error ? (
+            <p className="p-6 text-sm text-[var(--danger)]">{error}</p>
           ) : tickets.length === 0 ? (
             <p className="p-6 text-sm text-[var(--muted)]">
               No support cases yet.

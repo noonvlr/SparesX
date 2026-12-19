@@ -108,6 +108,11 @@ type RawHubRow = {
 export async function loadRawPartsHubGroups(): Promise<PartsHubRawGroup[]> {
   await connectDB();
 
+  const { loadBlockedTechnicianObjectIds, technicianNotIn } = await import(
+    "@/lib/users/blockedSellers"
+  );
+  const blocked = technicianNotIn(await loadBlockedTechnicianObjectIds());
+
   const rows = await Product.aggregate<RawHubRow>([
     {
       $match: {
@@ -115,6 +120,7 @@ export async function loadRawPartsHubGroups(): Promise<PartsHubRawGroup[]> {
         partType: { $exists: true, $nin: [null, ""] },
         brand: { $exists: true, $nin: [null, ""] },
         deviceModel: { $exists: true, $nin: [null, ""] },
+        ...blocked,
       },
     },
     {

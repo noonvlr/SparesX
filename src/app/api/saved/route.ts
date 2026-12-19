@@ -19,7 +19,16 @@ export async function GET(req: NextRequest) {
     const countOnly = searchParams.get("count") === "1";
 
     if (countOnly) {
-      const total = await SavedItem.countDocuments({ userId: auth.id });
+      const rows = await SavedItem.find({ userId: auth.id })
+        .select("productId")
+        .lean();
+      const productIds = rows.map((r) => r.productId).filter(Boolean);
+      const total = productIds.length
+        ? await Product.countDocuments({
+            _id: { $in: productIds },
+            status: "approved",
+          })
+        : 0;
       return NextResponse.json({ total }, { status: 200 });
     }
 

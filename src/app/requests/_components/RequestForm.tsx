@@ -40,6 +40,12 @@ export default function RequestForm({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const submitNext = (() => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", "submit");
+    const qs = params.toString();
+    return qs ? `/requests?${qs}` : "/requests?tab=submit";
+  })();
   const prefillSeeded = useRef(false);
   const pendingModel = useRef<string | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
@@ -366,6 +372,12 @@ export default function RequestForm({
         onSubmitted?.();
       } else {
         const data = await res.json().catch(() => ({}));
+        if (data.code === "PROFILE_INCOMPLETE") {
+          router.push(
+            `/complete-profile?next=${encodeURIComponent(submitNext)}`,
+          );
+          return;
+        }
         setError(data.message || "Failed to submit request.");
       }
     } catch {
@@ -400,7 +412,7 @@ export default function RequestForm({
             <Button
               size="lg"
               onClick={() =>
-                router.push(`/login?next=${encodeURIComponent("/requests?tab=submit")}`)
+                router.push(`/login?next=${encodeURIComponent(submitNext)}`)
               }
             >
               Login
@@ -409,7 +421,7 @@ export default function RequestForm({
               size="lg"
               variant="secondary"
               onClick={() =>
-                router.push(`/register?next=${encodeURIComponent("/requests?tab=submit")}`)
+                router.push(`/register?next=${encodeURIComponent(submitNext)}`)
               }
             >
               Sign up
