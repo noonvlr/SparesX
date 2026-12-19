@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db/connect";
 import { Product } from "@/lib/models/Product";
 import { User } from "@/lib/models/User";
 import { SITE_URL } from "@/lib/seo/site";
+import { FOUNDER_IMAGE_URL } from "@/lib/seo/entities";
 import {
   PARTS_HUB_SITEMAP_LEAF_LIMIT,
   getPartsHubCategories,
@@ -233,6 +234,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: now,
         changeFrequency: route.changeFrequency,
         priority: route.priority,
+        ...(route.path === "/founder" ? { images: [FOUNDER_IMAGE_URL] } : {}),
       }),
     ),
   );

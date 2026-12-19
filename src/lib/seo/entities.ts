@@ -13,6 +13,12 @@ import {
 export const FOUNDER_NAME = "Syed Idrees";
 export const FOUNDER_PATH = "/founder";
 export const FOUNDER_URL = absoluteUrl(FOUNDER_PATH);
+export const FOUNDER_IMAGE_PATH = "/syed-idrees-founder.jpg";
+export const FOUNDER_IMAGE_URL = absoluteUrl(FOUNDER_IMAGE_PATH);
+export const FOUNDER_IMAGE_ALT =
+  "Syed Idrees, founder of SparesX and Noon Computers";
+export const FOUNDER_IMAGE_WIDTH = 768;
+export const FOUNDER_IMAGE_HEIGHT = 1024;
 
 export const FOUNDER_JOB_TITLE = "Founder";
 export const FOUNDER_LOCATION = "Vellore, Tamil Nadu, India";
@@ -75,6 +81,7 @@ export function buildOrganizationJsonLd() {
       "@id": PERSON_ID,
       name: FOUNDER_NAME,
       url: FOUNDER_URL,
+      image: FOUNDER_IMAGE_URL,
     },
     foundingLocation: {
       "@type": "Place",
@@ -131,6 +138,15 @@ export function buildFounderPersonJsonLd() {
     name: FOUNDER_NAME,
     jobTitle: FOUNDER_JOB_TITLE,
     url: FOUNDER_URL,
+    image: {
+      "@type": "ImageObject",
+      url: FOUNDER_IMAGE_URL,
+      contentUrl: FOUNDER_IMAGE_URL,
+      name: "Syed Idrees, founder",
+      caption: FOUNDER_IMAGE_ALT,
+      width: FOUNDER_IMAGE_WIDTH,
+      height: FOUNDER_IMAGE_HEIGHT,
+    },
     description: FOUNDER_META.description,
     homeLocation: {
       "@type": "Place",
@@ -167,6 +183,27 @@ export function buildFounderPersonJsonLd() {
         sameAs: [...NOON_COMPUTERS_SAME_AS],
       },
     ],
+  };
+}
+
+export function buildFounderProfilePageJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    name: FOUNDER_META.title,
+    description: FOUNDER_META.description,
+    url: FOUNDER_URL,
+    isPartOf: { "@id": WEBSITE_ID },
+    primaryImageOfPage: {
+      "@type": "ImageObject",
+      url: FOUNDER_IMAGE_URL,
+      contentUrl: FOUNDER_IMAGE_URL,
+      name: "Syed Idrees, founder",
+      caption: FOUNDER_IMAGE_ALT,
+      width: FOUNDER_IMAGE_WIDTH,
+      height: FOUNDER_IMAGE_HEIGHT,
+    },
+    mainEntity: { "@id": PERSON_ID },
   };
 }
 

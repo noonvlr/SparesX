@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Card, PageHeader } from "@/components/ui/Card";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -8,6 +9,11 @@ import {
   FOUNDER_EDUCATION_DEGREE,
   FOUNDER_EDUCATION_YEAR,
   FOUNDER_EXPERIENCE_YEARS,
+  FOUNDER_IMAGE_ALT,
+  FOUNDER_IMAGE_HEIGHT,
+  FOUNDER_IMAGE_PATH,
+  FOUNDER_IMAGE_URL,
+  FOUNDER_IMAGE_WIDTH,
   FOUNDER_LOCATION,
   FOUNDER_NAME,
   FOUNDER_PATH,
@@ -78,6 +84,7 @@ export default function AboutPage() {
     name: FOUNDER_NAME,
     url: FOUNDER_URL,
     jobTitle: "Founder",
+    image: FOUNDER_IMAGE_URL,
   };
 
   return (
@@ -140,23 +147,39 @@ export default function AboutPage() {
 
             <Card className="p-6 sm:p-7">
               <h2 className={h2Class}>Founder — {FOUNDER_NAME}</h2>
-              <div className={bodyClass}>
-                <p>
-                  Meet {FOUNDER_NAME}, founder of {SITE_NAME} and{" "}
-                  {NOON_COMPUTERS_NAME}. He holds an {FOUNDER_EDUCATION_DEGREE}{" "}
-                  ({FOUNDER_EDUCATION_YEAR}) and has more than{" "}
-                  {FOUNDER_EXPERIENCE_YEARS} years of hands-on experience in
-                  mobile phone repair, chip-level servicing and technician
-                  training, based in {FOUNDER_LOCATION}.
-                </p>
-                <p>
-                  <Link
-                    href={FOUNDER_PATH}
-                    className="font-semibold text-[var(--brand)] hover:text-[var(--brand-hover)]"
-                  >
-                    Meet Syed Idrees, founder of SparesX and Noon Computers
-                  </Link>
-                </p>
+              <div className="mb-4 flex items-start gap-4">
+                <Link
+                  href={FOUNDER_PATH}
+                  className="shrink-0"
+                  aria-label={FOUNDER_IMAGE_ALT}
+                >
+                  <Image
+                    src={FOUNDER_IMAGE_PATH}
+                    alt={FOUNDER_IMAGE_ALT}
+                    width={FOUNDER_IMAGE_WIDTH}
+                    height={FOUNDER_IMAGE_HEIGHT}
+                    sizes="96px"
+                    className="h-24 w-[4.5rem] rounded-[var(--radius)] border border-[var(--border)] object-cover"
+                  />
+                </Link>
+                <div className={bodyClass}>
+                  <p>
+                    Meet {FOUNDER_NAME}, founder of {SITE_NAME} and{" "}
+                    {NOON_COMPUTERS_NAME}. He holds an {FOUNDER_EDUCATION_DEGREE}{" "}
+                    ({FOUNDER_EDUCATION_YEAR}) and has more than{" "}
+                    {FOUNDER_EXPERIENCE_YEARS} years of hands-on experience in
+                    mobile phone repair, chip-level servicing and technician
+                    training, based in {FOUNDER_LOCATION}.
+                  </p>
+                  <p>
+                    <Link
+                      href={FOUNDER_PATH}
+                      className="font-semibold text-[var(--brand)] hover:text-[var(--brand-hover)]"
+                    >
+                      Meet Syed Idrees, founder of SparesX and Noon Computers
+                    </Link>
+                  </p>
+                </div>
               </div>
             </Card>
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Breadcrumbs, BreadcrumbJsonLd } from "@/components/seo/Breadcrumbs";
 import { Card } from "@/components/ui/Card";
@@ -8,6 +9,10 @@ import {
   FOUNDER_EDUCATION_DEGREE,
   FOUNDER_EDUCATION_YEAR,
   FOUNDER_EXPERIENCE_YEARS,
+  FOUNDER_IMAGE_ALT,
+  FOUNDER_IMAGE_HEIGHT,
+  FOUNDER_IMAGE_PATH,
+  FOUNDER_IMAGE_WIDTH,
   FOUNDER_LOCATION,
   FOUNDER_META,
   FOUNDER_NAME,
@@ -17,6 +22,7 @@ import {
   YOUTUBE_CHANNEL_NAME,
   YOUTUBE_CHANNEL_URL,
   buildFounderPersonJsonLd,
+  buildFounderProfilePageJsonLd,
 } from "@/lib/seo/entities";
 import { SITE_NAME } from "@/lib/seo/site";
 
@@ -37,10 +43,10 @@ export const metadata: Metadata = {
     locale: "en_IN",
     images: [
       {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: `${FOUNDER_NAME}, founder of ${SITE_NAME} and ${NOON_COMPUTERS_NAME}`,
+        url: FOUNDER_IMAGE_PATH,
+        width: FOUNDER_IMAGE_WIDTH,
+        height: FOUNDER_IMAGE_HEIGHT,
+        alt: FOUNDER_IMAGE_ALT,
       },
     ],
   },
@@ -48,7 +54,12 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: FOUNDER_META.title,
     description: FOUNDER_META.description,
-    images: ["/og-image.jpg"],
+    images: [
+      {
+        url: FOUNDER_IMAGE_PATH,
+        alt: FOUNDER_IMAGE_ALT,
+      },
+    ],
   },
   robots: {
     index: true,
@@ -61,6 +72,7 @@ const h2Class = "text-xl font-semibold tracking-tight text-[var(--ink)]";
 
 export default function FounderPage() {
   const personSchema = buildFounderPersonJsonLd();
+  const profileSchema = buildFounderProfilePageJsonLd();
   const breadcrumbItems = [
     { name: "Home", href: "/" },
     { name: "Founder", href: FOUNDER_PATH },
@@ -72,6 +84,10 @@ export default function FounderPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
       />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(profileSchema) }}
+      />
       <BreadcrumbJsonLd items={breadcrumbItems} />
 
       <main className="min-h-screen bg-[var(--surface-2)]">
@@ -81,31 +97,48 @@ export default function FounderPage() {
             className="mb-8 text-sm text-[var(--muted)]"
           />
 
-          {/* Hero — no portrait asset exists in the project */}
           <header className="mb-10 sm:mb-12">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-hover)] mb-3">
-              Founder
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--ink)] mb-2">
-              {FOUNDER_NAME}
-            </h1>
-            <p className="text-lg sm:text-xl font-medium text-[var(--ink-secondary)] mb-4">
-              Founder of {SITE_NAME} &amp; {NOON_COMPUTERS_NAME}
-            </p>
-            <p className="text-[15px] sm:text-base leading-relaxed text-[var(--muted)] max-w-2xl mb-5">
-              Mobile repair professional, chip-level technician, trainer and
-              technology builder focused on the mobile repair ecosystem.
-            </p>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[var(--ink-secondary)]">
-              <li>
-                <span className="text-[var(--muted)]">Location · </span>
-                {FOUNDER_LOCATION}
-              </li>
-              <li>
-                <span className="text-[var(--muted)]">Education · </span>
-                {FOUNDER_EDUCATION_DEGREE}, {FOUNDER_EDUCATION_YEAR}
-              </li>
-            </ul>
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+              <figure className="mx-auto w-44 shrink-0 sm:mx-0 sm:w-52">
+                <Image
+                  src={FOUNDER_IMAGE_PATH}
+                  alt={FOUNDER_IMAGE_ALT}
+                  width={FOUNDER_IMAGE_WIDTH}
+                  height={FOUNDER_IMAGE_HEIGHT}
+                  priority
+                  sizes="(max-width: 640px) 176px, 208px"
+                  className="h-auto w-full rounded-[var(--radius-lg)] border border-[var(--border)] object-cover shadow-[var(--shadow-sm)]"
+                />
+                <figcaption className="mt-2 text-center text-xs text-[var(--muted)] sm:text-left">
+                  {FOUNDER_NAME}, founder
+                </figcaption>
+              </figure>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-hover)] mb-3">
+                  Founder
+                </p>
+                <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--ink)] mb-2">
+                  {FOUNDER_NAME}
+                </h1>
+                <p className="text-lg sm:text-xl font-medium text-[var(--ink-secondary)] mb-4">
+                  Founder of {SITE_NAME} &amp; {NOON_COMPUTERS_NAME}
+                </p>
+                <p className="text-[15px] sm:text-base leading-relaxed text-[var(--muted)] max-w-2xl mb-5">
+                  Mobile repair professional, chip-level technician, trainer and
+                  technology builder focused on the mobile repair ecosystem.
+                </p>
+                <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[var(--ink-secondary)]">
+                  <li>
+                    <span className="text-[var(--muted)]">Location · </span>
+                    {FOUNDER_LOCATION}
+                  </li>
+                  <li>
+                    <span className="text-[var(--muted)]">Education · </span>
+                    {FOUNDER_EDUCATION_DEGREE}, {FOUNDER_EDUCATION_YEAR}
+                  </li>
+                </ul>
+              </div>
+            </div>
           </header>
 
           <div className="space-y-8">
