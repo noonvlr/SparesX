@@ -74,14 +74,16 @@ export function filterStillLive(
   });
 }
 
+/**
+ * Paid campaigns win a placement. If none are live, serve house campaigns
+ * that were explicitly published to this placement.
+ * `fallbackToHouseAds` is kept for placement config compatibility.
+ */
 export function applyHouseFallback(
   items: PublicPromoItem[],
-  fallbackToHouseAds: boolean,
+  _fallbackToHouseAds: boolean,
 ): PublicPromoItem[] {
   const paid = items.filter((i) => i.advertiserType === "paid");
   if (paid.length > 0) return paid;
-  if (fallbackToHouseAds) {
-    return items.filter((i) => i.advertiserType === "house");
-  }
-  return [];
+  return items.filter((i) => i.advertiserType === "house");
 }

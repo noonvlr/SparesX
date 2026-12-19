@@ -1,6 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getEligibleAds } from "@/lib/ads/eligibility";
+import { signPromoToken } from "@/lib/ads/token";
+import type { EligibleAdsPayload } from "@/lib/ads/rotation";
 import { checkRateLimitAsync, clientIpFromRequest } from "@/lib/security/authRateLimit";
+
+function withFreshTokens(payload: EligibleAdsPayload): EligibleAdsPayload {
+  return {
+    ...payload,
+    items: payload.items.map((item) => ({
+      ...item,
+      token: signPromoToken({
+        campaignId: item.campaignId,
+        placementKey: item.placementKey,
+      }),
+    })),
+    fetchedAt: new Date().toISOString(),
+  };
+}
 
 type Ctx = { params: Promise<{ key: string }> };
 
@@ -49,7 +65,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       );
     }
 
-    return NextResponse.json(payload, {
+    return NextResponse.json(withFreshTokens(payload), {
       headers: {
         "Cache-Control": "public, s-maxage=30, stale-while-revalidate=30",
       },

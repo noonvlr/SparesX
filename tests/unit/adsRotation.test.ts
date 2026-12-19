@@ -63,7 +63,7 @@ describe("promo rotation", () => {
     });
     assert.equal(filterStillLive([livePaid, expired], now).length, 1);
     assert.equal(applyHouseFallback([house], true)[0].campaignId, "h");
-    assert.equal(applyHouseFallback([house], false).length, 0);
+    assert.equal(applyHouseFallback([house], false)[0].campaignId, "h");
     assert.equal(
       applyHouseFallback([livePaid, house], true)[0].campaignId,
       "p",

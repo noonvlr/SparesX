@@ -13,7 +13,6 @@ import {
   getPromoSessionId,
   sendPromoEvents,
 } from "@/lib/ads/clientTracking";
-import { getCachedRole, resolveSessionUserId } from "@/lib/auth/clientAuth";
 import { cn } from "@/lib/ui/cn";
 
 const DESKTOP_MQ = "(min-width: 768px)";
@@ -41,14 +40,11 @@ function PromoUnit({
   const impressedRef = useRef(false);
   const visibleSinceRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [sessionId, setSessionId] = useState("");
-  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
-
-  useEffect(() => {
-    if (previewMode || !trackingEnabled) return;
-    setSessionId(getPromoSessionId());
-    setDevice(getPromoDeviceType());
-  }, [previewMode, trackingEnabled]);
+  const clickHref = () => {
+    const sessionId = getPromoSessionId();
+    const device = getPromoDeviceType();
+    return `/api/promos/click/${encodeURIComponent(item.campaignId)}?p=${encodeURIComponent(item.placementKey)}&t=${encodeURIComponent(item.token)}${sessionId ? `&s=${encodeURIComponent(sessionId)}` : ""}&d=${device}`;
+  };
 
   useEffect(() => {
     if (previewMode || !trackingEnabled || !item.desktop) return;
@@ -113,9 +109,14 @@ function PromoUnit({
 
   const href = previewMode
     ? "#"
-    : `/api/promos/click/${encodeURIComponent(item.campaignId)}?p=${encodeURIComponent(item.placementKey)}&t=${encodeURIComponent(item.token)}${sessionId ? `&s=${encodeURIComponent(sessionId)}` : ""}&d=${device}`;
+    : `/api/promos/click/${encodeURIComponent(item.campaignId)}?p=${encodeURIComponent(item.placementKey)}&t=${encodeURIComponent(item.token)}`;
   const label = item.destinationLabel || "Sponsored";
   const mobile = item.mobile;
+
+  const syncClickHref = (el: HTMLAnchorElement) => {
+    if (previewMode) return;
+    el.href = clickHref();
+  };
 
   return (
     <aside
@@ -130,7 +131,14 @@ function PromoUnit({
         title={label}
         aria-label={label}
         className="block h-full w-full"
-        onClick={previewMode ? (e) => e.preventDefault() : undefined}
+        onMouseDown={(e) => syncClickHref(e.currentTarget)}
+        onClick={(e) => {
+          if (previewMode) {
+            e.preventDefault();
+            return;
+          }
+          syncClickHref(e.currentTarget);
+        }}
       >
         <picture>
           {mobile ? (
@@ -172,7 +180,7 @@ export default function PromoSlot({
   const [picked, setPicked] = useState<PublicPromoItem[]>([]);
   const [ready, setReady] = useState(previewMode);
   const [desktopViewport, setDesktopViewport] = useState(true);
-  const [trackingEnabled, setTrackingEnabled] = useState(!previewMode);
+  const trackingEnabled = !previewMode;
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -182,26 +190,6 @@ export default function PromoSlot({
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
-
-  useEffect(() => {
-    if (previewMode) {
-      setTrackingEnabled(false);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      if (getCachedRole() === "admin") {
-        if (!cancelled) setTrackingEnabled(false);
-        return;
-      }
-      await resolveSessionUserId();
-      if (cancelled) return;
-      setTrackingEnabled(getCachedRole() !== "admin");
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [previewMode]);
 
   useEffect(() => {
     if (previewMode) {

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 
-const DEFAULT_TTL_SEC = 15 * 60;
+const DEFAULT_TTL_SEC = 6 * 60 * 60;
 
 function secret(): string {
   const s = process.env.PROMO_HMAC_SECRET || process.env.JWT_SECRET;

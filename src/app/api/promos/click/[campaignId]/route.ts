@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db/connect";
@@ -71,19 +72,25 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       return NextResponse.json({ message: "Not found" }, { status: 404 });
     }
 
-    if (sessionId) {
-      try {
-        await recordPromoEvent({
-          campaignId,
-          placementKey,
-          eventType: "click",
-          device,
-          sessionId,
-          userAgent: req.headers.get("user-agent"),
-        });
-      } catch (err) {
-        console.warn("[promos/click] record failed", err);
-      }
+    const ua = req.headers.get("user-agent");
+    const clickSession =
+      sessionId.length >= 8
+        ? sessionId
+        : createHash("sha256")
+            .update(`${ip}|${ua || ""}|${campaignId}|${placementKey}`)
+            .digest("hex")
+            .slice(0, 32);
+    try {
+      await recordPromoEvent({
+        campaignId,
+        placementKey,
+        eventType: "click",
+        device,
+        sessionId: clickSession,
+        userAgent: ua,
+      });
+    } catch (err) {
+      console.warn("[promos/click] record failed", err);
     }
 
     const slug = String(campaign.name || "campaign")

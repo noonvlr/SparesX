@@ -444,7 +444,10 @@ export default function CampaignWizard({
               />
             </Field>
           </div>
-          <Field label="Advertiser type">
+          <Field
+            label="Advertiser type"
+            hint="Paid campaigns take priority. House campaigns still show on every selected placement when no paid ad is live."
+          >
             <select
               className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
               value={details.advertiserType}
