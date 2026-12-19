@@ -13,19 +13,19 @@ export const revalidate = 3600;
 const PATH = "/parts";
 
 export const metadata: Metadata = {
-  title: "Parts",
-  description: `Browse spare parts by type on ${SITE_NAME}. Explore categories with live technician listings across India.`,
+  title: "Mobile Spare Parts by Category in India",
+  description: `Browse mobile spare parts by type on ${SITE_NAME}. Explore motherboards, displays, cameras, batteries and more with live technician listings across India.`,
   alternates: { canonical: PATH },
   openGraph: {
-    title: `Parts | ${SITE_NAME}`,
-    description: `Browse spare parts by type on ${SITE_NAME}. Explore categories with live technician listings.`,
+    title: `Mobile Spare Parts by Category in India | ${SITE_NAME}`,
+    description: `Browse mobile spare parts by type on ${SITE_NAME}. Explore categories with live technician listings across India.`,
     type: "website",
     url: PATH,
   },
   twitter: {
     card: "summary_large_image",
-    title: `Parts | ${SITE_NAME}`,
-    description: `Browse spare parts by type on ${SITE_NAME}.`,
+    title: `Mobile Spare Parts by Category in India | ${SITE_NAME}`,
+    description: `Browse mobile spare parts by type on ${SITE_NAME}.`,
   },
   robots: { index: true, follow: true },
 };
@@ -44,8 +44,8 @@ export default async function PartsIndexPage() {
 
         <PageHeader
           className="mb-6"
-          title="Parts"
-          description={`Browse spare part types with active technician listings on ${SITE_NAME}. Each category links to brands and models with enough stock to be useful.`}
+          title="Mobile spare parts by category"
+          description={`Browse spare part types with active technician listings on ${SITE_NAME}. Category pages appear when there is enough live stock to be useful.`}
         />
 
         {categories.length === 0 ? (
@@ -71,9 +71,13 @@ export default async function PartsIndexPage() {
                     {category.label}
                   </span>
                   <span className="mt-1 block text-sm text-[var(--muted)]">
+                    {category.listingCount} listing
+                    {category.listingCount === 1 ? "" : "s"} ·{" "}
                     {category.brandCount} brand
-                    {category.brandCount === 1 ? "" : "s"} · {category.hubCount}{" "}
-                    model hub{category.hubCount === 1 ? "" : "s"}
+                    {category.brandCount === 1 ? "" : "s"}
+                    {category.hubCount > 0
+                      ? ` · ${category.hubCount} model hub${category.hubCount === 1 ? "" : "s"}`
+                      : ""}
                   </span>
                 </Link>
               </li>

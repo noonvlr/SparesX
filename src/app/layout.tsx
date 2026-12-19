@@ -89,6 +89,9 @@ export default function RootLayout({
         <AgentHeadLinks />
       </head>
       <body className="antialiased min-h-screen flex flex-col font-sans bg-[var(--surface-2)] text-[var(--ink)]">
+        <a href="#main-content" className="skip-to-content">
+          Skip to content
+        </a>
         <AdSenseScript />
         <WebMcpTools />
         <ThemeProvider>

@@ -1,5 +1,6 @@
 import { connectDB } from "@/lib/db/connect";
 import { Product } from "@/lib/models/Product";
+import { resolveCategoryLabel } from "@/lib/products/categoryLabels";
 import { slugifyPathSegment } from "@/lib/seo/partsPath";
 
 /** Soft ceiling so serverless aggregation cannot run unbounded. */
@@ -7,6 +8,17 @@ export const PARTS_HUB_SOFT_LIMIT = 10_000;
 
 /** Sitemap leaf URL cap (unchanged from prior sitemap behavior). */
 export const PARTS_HUB_SITEMAP_LEAF_LIMIT = 1500;
+
+/**
+ * Inventory thresholds for indexable hubs.
+ * Category and brand pages can qualify from total stock even when no single
+ * model has enough listings for a leaf hub.
+ */
+export const PARTS_HUB_MIN_LISTINGS = {
+  category: 2,
+  brand: 2,
+  model: 2,
+} as const;
 
 /** One exact partType × brand × deviceModel bucket from approved products. */
 export type PartsHubRawGroup = {
@@ -35,6 +47,7 @@ export type PartsHubCategory = {
   label: string;
   brandCount: number;
   hubCount: number;
+  listingCount: number;
   updatedAt: Date;
 };
 
@@ -43,6 +56,7 @@ export type PartsHubBrand = {
   label: string;
   modelCount: number;
   hubCount: number;
+  listingCount: number;
   updatedAt: Date;
 };
 
@@ -189,7 +203,7 @@ export function mergeRawGroupsByPath(
         categorySlug,
         brandSlug,
         modelSlug,
-        categoryLabel: row.partType || labelFromSlug(categorySlug),
+        categoryLabel: resolveCategoryLabel(row.partType || categorySlug, "hub"),
         brandLabel: row.brand || labelFromSlug(brandSlug),
         modelLabel: row.deviceModel || labelFromSlug(modelSlug),
         count: row.count,
@@ -205,7 +219,10 @@ export function mergeRawGroupsByPath(
     if (updatedAt.getTime() > existing.updatedAt.getTime()) {
       existing.updatedAt = updatedAt;
     }
-    existing.categoryLabel = preferLabel(existing.categoryLabel, row.partType);
+    existing.categoryLabel = resolveCategoryLabel(
+      existing.categorySlug,
+      "hub",
+    );
     existing.brandLabel = preferLabel(existing.brandLabel, row.brand);
     existing.modelLabel = preferLabel(existing.modelLabel, row.deviceModel);
   }
@@ -221,7 +238,7 @@ export function buildQualifyingPartsHubsFromRaw(
   raw: PartsHubRawGroup[],
 ): QualifyingPartsHub[] {
   return [...mergeRawGroupsByPath(raw).values()]
-    .filter((hub) => hub.count >= 2)
+    .filter((hub) => hub.count >= PARTS_HUB_MIN_LISTINGS.model)
     .map((hub) => ({
       categorySlug: hub.categorySlug,
       brandSlug: hub.brandSlug,
@@ -261,7 +278,7 @@ export function resolvePartsHubLeafMembershipFromRaw(
     categorySlug: merged.categorySlug,
     brandSlug: merged.brandSlug,
     modelSlug: merged.modelSlug,
-    categoryLabel: merged.categoryLabel,
+    categoryLabel: resolveCategoryLabel(merged.categorySlug, "hub"),
     brandLabel: merged.brandLabel,
     modelLabel: merged.modelLabel,
     total: merged.count,
@@ -269,43 +286,144 @@ export function resolvePartsHubLeafMembershipFromRaw(
   };
 }
 
-export function buildPartsHubCategories(
-  hubs: QualifyingPartsHub[],
+export function buildPartsHubCategoriesFromRaw(
+  raw: PartsHubRawGroup[],
 ): PartsHubCategory[] {
   const map = new Map<string, PartsHubCategory>();
   const brandsByCategory = new Map<string, Set<string>>();
+  const modelHubs = new Set(
+    buildQualifyingPartsHubsFromRaw(raw).map((hub) => hub.categorySlug),
+  );
+  const hubCountByCategory = new Map<string, number>();
+  for (const hub of buildQualifyingPartsHubsFromRaw(raw)) {
+    hubCountByCategory.set(
+      hub.categorySlug,
+      (hubCountByCategory.get(hub.categorySlug) || 0) + 1,
+    );
+  }
 
-  for (const hub of hubs) {
-    let set = brandsByCategory.get(hub.categorySlug);
-    if (!set) {
-      set = new Set();
-      brandsByCategory.set(hub.categorySlug, set);
+  for (const row of raw) {
+    const categorySlug = slugifyPathSegment(row.partType);
+    const brandSlug = slugifyPathSegment(row.brand);
+    if (!categorySlug || !brandSlug) continue;
+    const updatedAt = asDate(row.updatedAt);
+
+    let brands = brandsByCategory.get(categorySlug);
+    if (!brands) {
+      brands = new Set();
+      brandsByCategory.set(categorySlug, brands);
     }
-    set.add(hub.brandSlug);
+    brands.add(brandSlug);
 
-    const existing = map.get(hub.categorySlug);
+    const existing = map.get(categorySlug);
     if (!existing) {
-      map.set(hub.categorySlug, {
-        slug: hub.categorySlug,
-        label: hub.categoryLabel,
+      map.set(categorySlug, {
+        slug: categorySlug,
+        label: resolveCategoryLabel(categorySlug, "hub"),
         brandCount: 0,
-        hubCount: 1,
-        updatedAt: hub.updatedAt,
+        hubCount: 0,
+        listingCount: row.count,
+        updatedAt,
       });
       continue;
     }
-    existing.hubCount += 1;
-    existing.label = preferLabel(existing.label, hub.categoryLabel);
-    if (hub.updatedAt.getTime() > existing.updatedAt.getTime()) {
-      existing.updatedAt = hub.updatedAt;
+    existing.listingCount += row.count;
+    if (updatedAt.getTime() > existing.updatedAt.getTime()) {
+      existing.updatedAt = updatedAt;
     }
   }
 
+  const eligible: PartsHubCategory[] = [];
   for (const [slug, cat] of map) {
+    if (cat.listingCount < PARTS_HUB_MIN_LISTINGS.category) continue;
     cat.brandCount = brandsByCategory.get(slug)?.size ?? 0;
+    cat.hubCount = hubCountByCategory.get(slug) || (modelHubs.has(slug) ? 1 : 0);
+    eligible.push(cat);
   }
 
-  return [...map.values()].sort((a, b) =>
+  return eligible.sort((a, b) =>
+    a.label.localeCompare(b.label, undefined, { sensitivity: "base" }),
+  );
+}
+
+/** @deprecated Prefer buildPartsHubCategoriesFromRaw. Kept for older tests. */
+export function buildPartsHubCategories(
+  hubs: QualifyingPartsHub[],
+): PartsHubCategory[] {
+  return buildPartsHubCategoriesFromRaw(
+    hubs.map((hub) => ({
+      partType: hub.categorySlug,
+      brand: hub.brandSlug,
+      deviceModel: hub.modelSlug,
+      count: hub.count,
+      updatedAt: hub.updatedAt,
+    })),
+  );
+}
+
+export function buildPartsHubBrandsFromRaw(
+  raw: PartsHubRawGroup[],
+  categorySlug: string,
+): PartsHubBrand[] {
+  const slug = slugifyPathSegment(categorySlug);
+  if (!slug) return [];
+
+  const qualifying = buildQualifyingPartsHubsFromRaw(raw).filter(
+    (hub) => hub.categorySlug === slug,
+  );
+  const map = new Map<string, PartsHubBrand>();
+  const modelsByBrand = new Map<string, Set<string>>();
+  const hubCountByBrand = new Map<string, number>();
+
+  for (const hub of qualifying) {
+    hubCountByBrand.set(
+      hub.brandSlug,
+      (hubCountByBrand.get(hub.brandSlug) || 0) + 1,
+    );
+  }
+
+  for (const row of raw) {
+    const category = slugifyPathSegment(row.partType);
+    const brandSlug = slugifyPathSegment(row.brand);
+    const modelSlug = slugifyPathSegment(row.deviceModel);
+    if (category !== slug || !brandSlug || !modelSlug) continue;
+    const updatedAt = asDate(row.updatedAt);
+
+    let models = modelsByBrand.get(brandSlug);
+    if (!models) {
+      models = new Set();
+      modelsByBrand.set(brandSlug, models);
+    }
+    models.add(modelSlug);
+
+    const existing = map.get(brandSlug);
+    if (!existing) {
+      map.set(brandSlug, {
+        slug: brandSlug,
+        label: row.brand || labelFromSlug(brandSlug),
+        modelCount: 0,
+        hubCount: 0,
+        listingCount: row.count,
+        updatedAt,
+      });
+      continue;
+    }
+    existing.listingCount += row.count;
+    existing.label = preferLabel(existing.label, row.brand);
+    if (updatedAt.getTime() > existing.updatedAt.getTime()) {
+      existing.updatedAt = updatedAt;
+    }
+  }
+
+  const eligible: PartsHubBrand[] = [];
+  for (const [brandSlug, brand] of map) {
+    if (brand.listingCount < PARTS_HUB_MIN_LISTINGS.brand) continue;
+    brand.modelCount = modelsByBrand.get(brandSlug)?.size ?? 0;
+    brand.hubCount = hubCountByBrand.get(brandSlug) || 0;
+    eligible.push(brand);
+  }
+
+  return eligible.sort((a, b) =>
     a.label.localeCompare(b.label, undefined, { sensitivity: "base" }),
   );
 }
@@ -314,45 +432,15 @@ export function buildPartsHubBrands(
   hubs: QualifyingPartsHub[],
   categorySlug: string,
 ): PartsHubBrand[] {
-  const slug = slugifyPathSegment(categorySlug);
-  if (!slug) return [];
-
-  const filtered = hubs.filter((h) => h.categorySlug === slug);
-  const map = new Map<string, PartsHubBrand>();
-  const modelsByBrand = new Map<string, Set<string>>();
-
-  for (const hub of filtered) {
-    let models = modelsByBrand.get(hub.brandSlug);
-    if (!models) {
-      models = new Set();
-      modelsByBrand.set(hub.brandSlug, models);
-    }
-    models.add(hub.modelSlug);
-
-    const existing = map.get(hub.brandSlug);
-    if (!existing) {
-      map.set(hub.brandSlug, {
-        slug: hub.brandSlug,
-        label: hub.brandLabel,
-        modelCount: 0,
-        hubCount: 1,
-        updatedAt: hub.updatedAt,
-      });
-      continue;
-    }
-    existing.hubCount += 1;
-    existing.label = preferLabel(existing.label, hub.brandLabel);
-    if (hub.updatedAt.getTime() > existing.updatedAt.getTime()) {
-      existing.updatedAt = hub.updatedAt;
-    }
-  }
-
-  for (const [brandSlug, brand] of map) {
-    brand.modelCount = modelsByBrand.get(brandSlug)?.size ?? 0;
-  }
-
-  return [...map.values()].sort((a, b) =>
-    a.label.localeCompare(b.label, undefined, { sensitivity: "base" }),
+  return buildPartsHubBrandsFromRaw(
+    hubs.map((hub) => ({
+      partType: hub.categorySlug,
+      brand: hub.brandLabel || hub.brandSlug,
+      deviceModel: hub.modelLabel || hub.modelSlug,
+      count: hub.count,
+      updatedAt: hub.updatedAt,
+    })),
+    categorySlug,
   );
 }
 

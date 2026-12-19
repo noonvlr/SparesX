@@ -85,14 +85,43 @@ describe("similar products ranking", () => {
   });
 
   it("builds a contextual section title", () => {
-    const copy = similarSectionCopy({
-      brand: "Samsung",
-      deviceModel: "S24 Ultra",
-      partType: "display",
-      partLabel: "Display",
-    });
+    const copy = similarSectionCopy(
+      {
+        brand: "Samsung",
+        deviceModel: "S24 Ultra",
+        partType: "display",
+        partLabel: "Display",
+      },
+      [
+        {
+          brand: "Samsung",
+          partType: "display",
+          deviceModel: "S24 Ultra",
+        },
+      ],
+    );
     assert.equal(copy.title, "More Display for Samsung S24 Ultra");
     assert.match(copy.browseHref, /brand=Samsung/);
     assert.match(copy.browseHref, /partType=display/);
+  });
+
+  it("does not claim exact-model compatibility for mixed related listings", () => {
+    const copy = similarSectionCopy(
+      {
+        brand: "Samsung",
+        deviceModel: "S24 Ultra",
+        partType: "display",
+        partLabel: "Display",
+      },
+      [
+        {
+          brand: "Samsung",
+          partType: "display",
+          deviceModel: "S23",
+        },
+      ],
+    );
+    assert.equal(copy.title, "More Samsung Display listings");
+    assert.match(copy.subtitle, /Confirm the model/);
   });
 });

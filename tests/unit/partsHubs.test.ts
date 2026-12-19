@@ -6,6 +6,8 @@ type Hubs = typeof import("@/lib/seo/partsHubsData");
 
 let buildPartsHubBrands: Hubs["buildPartsHubBrands"];
 let buildPartsHubCategories: Hubs["buildPartsHubCategories"];
+let buildPartsHubBrandsFromRaw: Hubs["buildPartsHubBrandsFromRaw"];
+let buildPartsHubCategoriesFromRaw: Hubs["buildPartsHubCategoriesFromRaw"];
 let buildPartsHubModels: Hubs["buildPartsHubModels"];
 let buildQualifyingPartsHubsFromRaw: Hubs["buildQualifyingPartsHubsFromRaw"];
 
@@ -25,6 +27,8 @@ describe("parts hubs", () => {
     const mod = await import("@/lib/seo/partsHubsData");
     buildPartsHubBrands = mod.buildPartsHubBrands;
     buildPartsHubCategories = mod.buildPartsHubCategories;
+    buildPartsHubBrandsFromRaw = mod.buildPartsHubBrandsFromRaw;
+    buildPartsHubCategoriesFromRaw = mod.buildPartsHubCategoriesFromRaw;
     buildPartsHubModels = mod.buildPartsHubModels;
     buildQualifyingPartsHubsFromRaw = mod.buildQualifyingPartsHubsFromRaw;
   });
@@ -95,5 +99,41 @@ describe("parts hubs", () => {
     const categories = buildPartsHubCategories(hubs);
     assert.equal(categories[0].hubCount, 2);
     assert.equal(categories[0].brandCount, 1);
+  });
+
+  it("makes a category hub eligible from total stock without a model leaf", () => {
+    const raw = [
+      group({
+        partType: "mobile-battery",
+        brand: "Realme",
+        deviceModel: "10 5G",
+        count: 1,
+      }),
+      group({
+        partType: "mobile-battery",
+        brand: "Samsung",
+        deviceModel: "A14",
+        count: 1,
+      }),
+    ];
+    const categories = buildPartsHubCategoriesFromRaw(raw);
+    assert.equal(categories.length, 1);
+    assert.equal(categories[0].slug, "mobile-battery");
+    assert.equal(categories[0].label, "Mobile Batteries");
+    assert.equal(categories[0].listingCount, 2);
+    assert.equal(buildQualifyingPartsHubsFromRaw(raw).length, 0);
+    assert.equal(buildPartsHubBrandsFromRaw(raw, "mobile-battery").length, 0);
+  });
+
+  it("does not create thin category pages from a single listing", () => {
+    const categories = buildPartsHubCategoriesFromRaw([
+      group({
+        partType: "mobile-charging-flex",
+        brand: "Redmi",
+        deviceModel: "Note 11",
+        count: 1,
+      }),
+    ]);
+    assert.equal(categories.length, 0);
   });
 });

@@ -498,6 +498,11 @@ export default function ConditionDescriptionBuilder({
             description.
           </p>
         ) : null}
+        <p className="text-xs leading-relaxed text-[var(--muted)]">
+          Do not add phone numbers, email addresses, or WhatsApp links here.
+          Buyers should contact you through SparesX chat and WhatsApp after
+          login.
+        </p>
       </div>
     </div>
   );

@@ -4,7 +4,8 @@ import { SITE_URL } from "@/lib/seo/site";
 const PRIVATE_PATHS = [
   "/admin",
   "/dashboard",
-  "/technician",
+  "/technician$",
+  "/technician/",
   "/api",
   "/api/promos",
   "/messages",

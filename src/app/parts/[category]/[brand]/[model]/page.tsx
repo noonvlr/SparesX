@@ -8,7 +8,10 @@ import {
 } from "@/components/seo/Breadcrumbs";
 import { EmptyState, PageHeader } from "@/components/ui/Card";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { resolveCategoryLabel } from "@/lib/products/categoryLabels";
+import { formatListingTitle } from "@/lib/products/listingTitle";
 import { loadPartsHubLeafListings } from "@/lib/seo/partsHubs";
+import { serializeJsonLd } from "@/lib/seo/jsonLd";
 import { slugifyPathSegment } from "@/lib/seo/partsPath";
 import { SITE_NAME, absoluteUrl, productPath } from "@/lib/seo/site";
 
@@ -64,13 +67,17 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     limit: 1,
   });
 
-  const category = membership?.categoryLabel || categoryFallback;
+  const categorySlugForLabel = membership?.categorySlug || categorySlug;
+  const partNoun = resolveCategoryLabel(
+    categorySlugForLabel || categoryFallback,
+    "part",
+  );
   const brand = membership?.brandLabel || brandFallback;
   const model = membership?.modelLabel || modelFallback;
   const canonical = membership?.path || path;
 
-  const title = `${brand} ${model} ${category} Parts`;
-  const description = `Buy ${brand} ${model} ${category.toLowerCase()} spare parts from technicians across India. Compare prices and condition, then contact the seller directly on ${SITE_NAME}.`;
+  const title = `${brand} ${model} ${partNoun} in India`;
+  const description = `Buy ${brand} ${model} ${partNoun.toLowerCase()} spare parts from technicians across India. Compare prices and condition, then contact the seller directly on ${SITE_NAME}.`;
 
   return {
     title,
@@ -111,11 +118,18 @@ export default async function PartsModelPage({ params }: Params) {
     limit: 24,
   });
 
-  const category = membership?.categoryLabel || categoryFallback;
+  const resolvedCategorySlug = membership?.categorySlug || categorySlug || raw.category;
+  const category = resolveCategoryLabel(
+    resolvedCategorySlug || categoryFallback,
+    "hub",
+  );
+  const partNoun = resolveCategoryLabel(
+    resolvedCategorySlug || categoryFallback,
+    "part",
+  );
   const brand = membership?.brandLabel || brandFallback;
   const model = membership?.modelLabel || modelFallback;
   const canonicalPath = membership?.path || path;
-  const resolvedCategorySlug = membership?.categorySlug || categorySlug || raw.category;
   const resolvedBrandSlug = membership?.brandSlug || brandSlug || raw.brand;
 
   const categoryHref = `/parts/${resolvedCategorySlug}`;
@@ -131,13 +145,13 @@ export default async function PartsModelPage({ params }: Params) {
   const itemListSchema = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: `${brand} ${model} ${category} parts`,
+    name: `${brand} ${model} ${partNoun}`,
     numberOfItems: products.length,
     itemListElement: products.map((product, index) => ({
       "@type": "ListItem",
       position: index + 1,
       url: absoluteUrl(productPath(product)),
-      name: product.name,
+      name: formatListingTitle(product),
     })),
   };
 
@@ -157,7 +171,7 @@ export default async function PartsModelPage({ params }: Params) {
       {products.length > 0 ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(itemListSchema) }}
         />
       ) : null}
 
@@ -173,19 +187,19 @@ export default async function PartsModelPage({ params }: Params) {
 
         <PageHeader
           className="mb-6"
-          title={`${brand} ${model} ${category} parts`}
-          description={`${total} live listing${total === 1 ? "" : "s"} for ${brand} ${model} ${category.toLowerCase()} — compare condition and price, then message the seller on ${SITE_NAME}.`}
+          title={`${brand} ${model} ${partNoun}`}
+          description={`${total} live listing${total === 1 ? "" : "s"} for ${brand} ${model} ${partNoun.toLowerCase()} — compare condition and price, then message the seller on ${SITE_NAME}.`}
         />
 
         <div className="mb-8 max-w-3xl space-y-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
           <p>
-            This hub collects technician-listed {category.toLowerCase()} for the{" "}
+            This hub collects technician-listed {partNoun.toLowerCase()} parts for the{" "}
             {brand} {model} currently available on {SITE_NAME}. Unlike a retail
             catalog, stock changes as repair shops sell through their inventory,
             so prices and condition vary by seller.
           </p>
           <p>
-            Looking for {category.toLowerCase()} parts for the {brand} {model}?
+            Looking for {partNoun.toLowerCase()} parts for the {brand} {model}?
             Compare listings below, then check each technician&apos;s trust score and
             verification badges before you reach out. If nobody has the part you
             need yet,{" "}

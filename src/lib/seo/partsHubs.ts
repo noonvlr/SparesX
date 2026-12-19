@@ -5,8 +5,8 @@ import { slugifyPathSegment } from "@/lib/seo/partsPath";
 import type { ProductListItem } from "@/lib/products/listQuery";
 import {
   PARTS_HUB_SITEMAP_LEAF_LIMIT,
-  buildPartsHubBrands,
-  buildPartsHubCategories,
+  buildPartsHubBrandsFromRaw,
+  buildPartsHubCategoriesFromRaw,
   buildPartsHubModels,
   buildQualifyingPartsHubsFromRaw,
   loadRawPartsHubGroups,
@@ -37,8 +37,8 @@ export {
  */
 const readCachedRawPartsHubGroups = unstable_cache(
   loadRawPartsHubGroups,
-  ["parts-seo-raw-hubs-v2"],
-  { revalidate: 3600 },
+  ["parts-seo-raw-hubs-v3"],
+  { revalidate: 3600, tags: ["parts-hubs"] },
 );
 
 export async function getRawPartsHubGroups(): Promise<PartsHubRawGroup[]> {
@@ -56,7 +56,7 @@ export async function getQualifyingPartsHubs(): Promise<QualifyingPartsHub[]> {
 }
 
 export async function getPartsHubCategories(): Promise<PartsHubCategory[]> {
-  return buildPartsHubCategories(await getQualifyingPartsHubs());
+  return buildPartsHubCategoriesFromRaw(await getRawPartsHubGroups());
 }
 
 export async function getPartsHubCategory(
@@ -71,7 +71,7 @@ export async function getPartsHubCategory(
 export async function getPartsHubBrands(
   categorySlug: string,
 ): Promise<PartsHubBrand[]> {
-  return buildPartsHubBrands(await getQualifyingPartsHubs(), categorySlug);
+  return buildPartsHubBrandsFromRaw(await getRawPartsHubGroups(), categorySlug);
 }
 
 export async function getPartsHubBrand(
@@ -202,4 +202,85 @@ export async function loadPartsHubLeafListings(params: {
     products,
     total: membership.total,
   };
+}
+
+export type PartsHubScopedListResult = {
+  products: ProductListItem[];
+  total: number;
+  partTypes: string[];
+  brands: string[];
+};
+
+/**
+ * Category or brand hub listings from the same cached aggregation.
+ * One projected find — no per-card queries.
+ */
+export async function loadPartsHubScopedListings(params: {
+  categorySlug: string;
+  brandSlug?: string;
+  limit?: number;
+}): Promise<PartsHubScopedListResult> {
+  const categorySlug = slugifyPathSegment(params.categorySlug);
+  const brandSlug = params.brandSlug
+    ? slugifyPathSegment(params.brandSlug)
+    : "";
+  if (!categorySlug) {
+    return { products: [], total: 0, partTypes: [], brands: [] };
+  }
+
+  const raw = await getRawPartsHubGroups();
+  const matched = raw.filter((row) => {
+    if (slugifyPathSegment(row.partType) !== categorySlug) return false;
+    if (brandSlug && slugifyPathSegment(row.brand) !== brandSlug) return false;
+    return true;
+  });
+  const total = matched.reduce((sum, row) => sum + row.count, 0);
+  const partTypes = [...new Set(matched.map((row) => row.partType))];
+  const brands = [...new Set(matched.map((row) => row.brand))];
+  if (!partTypes.length) {
+    return { products: [], total: 0, partTypes: [], brands: [] };
+  }
+
+  const limit = Math.min(48, Math.max(1, params.limit ?? 24));
+  await connectDB();
+  const { loadBlockedTechnicianObjectIds, technicianNotIn } = await import(
+    "@/lib/users/blockedSellers"
+  );
+  const blocked = technicianNotIn(await loadBlockedTechnicianObjectIds());
+
+  const filter: Record<string, unknown> = {
+    status: "approved",
+    partType: { $in: partTypes },
+    ...blocked,
+  };
+  if (brandSlug) filter.brand = { $in: brands };
+
+  const docs = await Product.find(filter)
+    .select(
+      "_id slug name price images brand partType deviceModel category deviceCategory condition priceNegotiable technician createdAt",
+    )
+    .sort({ updatedAt: -1 })
+    .limit(limit)
+    .lean();
+
+  const products: ProductListItem[] = docs.map((doc) => ({
+    _id: String(doc._id),
+    slug: doc.slug || undefined,
+    name: doc.name,
+    price: doc.price,
+    images: Array.isArray(doc.images) ? doc.images : [],
+    brand: doc.brand || undefined,
+    partType: doc.partType || undefined,
+    deviceModel: doc.deviceModel || undefined,
+    category: doc.category || undefined,
+    deviceCategory: doc.deviceCategory || undefined,
+    condition: doc.condition || undefined,
+    priceNegotiable: Boolean(doc.priceNegotiable),
+    technician: doc.technician ? String(doc.technician) : undefined,
+    createdAt: doc.createdAt
+      ? new Date(doc.createdAt).toISOString()
+      : undefined,
+  }));
+
+  return { products, total, partTypes, brands };
 }

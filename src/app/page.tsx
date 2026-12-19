@@ -20,6 +20,8 @@ import {
   buildOrganizationJsonLd,
   buildWebSiteJsonLd,
 } from "@/lib/seo/entities";
+import { serializeJsonLd } from "@/lib/seo/jsonLd";
+
 export const metadata: Metadata = {
   title: {
     absolute: HOME_META.title,
@@ -131,12 +133,12 @@ export default async function HomePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(organizationSchema),
+          __html: serializeJsonLd(organizationSchema),
         }}
       />
 
@@ -175,12 +177,13 @@ export default async function HomePage() {
             </div>
 
             <h1 className="text-[1.65rem] sm:text-display text-balance font-bold tracking-tight text-[var(--ink)] mb-3 sm:mb-4 home-hero-enter home-hero-enter--delay-1">
-              Mobile spare parts, built for technicians.
+              Buy and Sell Mobile Spare Parts in India
             </h1>
 
             <p className="mx-auto max-w-xl text-[15px] sm:text-lg leading-relaxed text-[var(--ink-secondary)] mb-5 sm:mb-7 px-1 home-hero-enter home-hero-enter--delay-2">
-              List what you have, find what you need, or request a part — made
-              for the repair trade.
+              Find new, used and refurbished mobile phone spare parts,
+              motherboards, displays and cameras. Connect directly with repair
+              technicians and spare-parts sellers across India.
             </p>
 
             <div className="mb-4 sm:mb-5 px-1 home-hero-enter home-hero-enter--delay-3">
@@ -211,16 +214,16 @@ export default async function HomePage() {
           <div className="h-6 sm:h-10" />
         </section>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-2">
-          <PromoSlot placement="homepage_hero" className="my-2" />
-        </div>
-
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-4 sm:pb-6">
           <HomeMarketplaceStats
             listedCount={listedCount}
             openRequestsCount={openRequestsCount}
           />
         </section>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-2">
+          <PromoSlot placement="homepage_hero" className="my-2" />
+        </div>
 
         {categories.length > 0 && (
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">

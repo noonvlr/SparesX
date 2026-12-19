@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PublicProfileClient from "./PublicProfileClient";
 import { fetchPublicProfile } from "@/lib/users/publicProfile";
+import { serializeJsonLd } from "@/lib/seo/jsonLd";
 import { SITE_NAME, absoluteUrl } from "@/lib/seo/site";
 
 type Params = { params: Promise<{ id: string }> };
@@ -100,7 +101,7 @@ export default async function PublicProfilePage({ params }: Params) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(profileSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(profileSchema) }}
       />
       <PublicProfileClient
         userId={profile._id}

@@ -5,6 +5,7 @@ import { Product } from "@/lib/models/Product";
 import { SellerRating } from "@/lib/models/SellerRating";
 import { pickTrustFields } from "@/lib/trust";
 import { explainTrustScore } from "@/lib/badges/engine";
+import { sanitizePublicContactInfo } from "@/lib/privacy/contactInfo";
 import type { PublicBadge } from "@/lib/badges/catalog";
 
 export type TrustFactorPublic = {
@@ -168,7 +169,9 @@ export async function fetchPublicProfile(
       profilePicture: user.profilePicture || null,
       city: user.city || null,
       state: user.state || null,
-      about: (user as { about?: string }).about || "",
+      about: sanitizePublicContactInfo(
+        (user as { about?: string }).about || "",
+      ),
       role: user.role,
       createdAt: user.createdAt
         ? new Date(user.createdAt).toISOString()

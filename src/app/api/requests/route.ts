@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db/connect";
 import { RequestModel } from "@/lib/models/Request";
 import { getOptionalUser } from "@/lib/auth/getOptionalUser";
 import { isAuthError, requireUser } from "@/lib/auth/requireUser";
+import { sanitizePublicContactInfo } from "@/lib/privacy/contactInfo";
 import {
   normalizeRequestExpireDays,
   openRequestActiveFilter,
@@ -143,6 +144,14 @@ export async function GET(req: NextRequest) {
         payload?.id && userId ? String(userId) : undefined;
       return {
         ...rest,
+        name:
+          typeof rest.name === "string"
+            ? sanitizePublicContactInfo(rest.name)
+            : rest.name,
+        description:
+          typeof rest.description === "string"
+            ? sanitizePublicContactInfo(rest.description)
+            : rest.description,
         email: undefined,
         phone: undefined,
         userId: undefined,
@@ -199,6 +208,14 @@ export async function POST(req: NextRequest) {
         { message: "Name, email, category, and description are required." },
         { status: 400 },
       );
+    }
+
+    const { rejectIfPublicContactInfo } = await import(
+      "@/lib/privacy/contactInfo"
+    );
+    const contactError = rejectIfPublicContactInfo([name, description]);
+    if (contactError) {
+      return NextResponse.json({ message: contactError }, { status: 400 });
     }
 
     const expireAfterDays = normalizeRequestExpireDays(expireAfterDaysRaw);

@@ -121,6 +121,9 @@ function productName(
   if (has(attrs, "camera_type", "rear")) typeBits.push("rear");
   if (has(attrs, "camera_type", "front")) typeBits.push("front");
   if (has(attrs, "camera_type", "depth")) typeBits.push("depth");
+  if (has(attrs, "camera_type", "ultrawide")) typeBits.push("ultrawide");
+  if (has(attrs, "camera_type", "telephoto")) typeBits.push("telephoto");
+  if (has(attrs, "camera_type", "complete_set")) typeBits.push("complete set");
   if (has(attrs, "button_type", "power")) typeBits.push("power");
   if (has(attrs, "button_type", "volume")) typeBits.push("volume");
 
@@ -534,16 +537,53 @@ export function generateConditionDescription(
   if (boardNo) {
     parts.push(sentence(`Board / part number is ${boardNo}`));
   }
+  const ram = attrs.fields?.ramCapacity?.trim();
+  const storage = attrs.fields?.storageCapacity?.trim();
+  if (ram && storage) {
+    parts.push(sentence(`Seller reports ${ram} RAM and ${storage} storage`));
+  } else if (ram) {
+    parts.push(sentence(`Seller reports ${ram} RAM`));
+  } else if (storage) {
+    parts.push(sentence(`Seller reports ${storage} storage`));
+  }
+  const variant = attrs.fields?.modelVariant?.trim();
+  if (variant) {
+    parts.push(sentence(`Model variant noted by the seller: ${variant}`));
+  }
+  const displayTech = attrs.fields?.displayTechnology?.trim();
+  if (displayTech) {
+    parts.push(sentence(`Display technology noted by the seller: ${displayTech}`));
+  }
   const health = attrs.fields?.healthPercent?.trim();
   if (health) {
     parts.push(sentence(`Battery health is around ${health}%`));
+  }
+  const capacity = attrs.fields?.ratedCapacity?.trim();
+  if (capacity) {
+    parts.push(sentence(`Rated capacity noted by the seller: ${capacity}`));
+  }
+  const warranty = attrs.fields?.warrantyTerms?.trim();
+  if (warranty) {
+    parts.push(sentence(`Warranty terms from the seller: ${warranty}`));
   }
   const remarks = attrs.fields?.remarks?.trim();
   if (remarks) {
     parts.push(sentence(remarks));
   }
 
-  const rich = body.length > 0 || Boolean(boardNo || health || remarks);
+  const rich =
+    body.length > 0 ||
+    Boolean(
+      boardNo ||
+        health ||
+        remarks ||
+        ram ||
+        storage ||
+        variant ||
+        displayTech ||
+        capacity ||
+        warranty,
+    );
   parts.push(sentence(closing(seed, rich)));
 
   // Deduplicate accidental repeats

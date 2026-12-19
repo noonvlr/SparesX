@@ -148,6 +148,13 @@ export async function PUT(req: NextRequest) {
         { status: 400 },
       );
     }
+    const { rejectIfPublicContactInfo } = await import(
+      "@/lib/privacy/contactInfo"
+    );
+    const contactError = rejectIfPublicContactInfo([raw]);
+    if (contactError) {
+      return NextResponse.json({ message: contactError }, { status: 400 });
+    }
     user.about = normalizeAbout(body.about);
   }
 

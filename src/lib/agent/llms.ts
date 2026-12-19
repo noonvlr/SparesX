@@ -13,6 +13,7 @@ import {
   SITE_CONTACT_PHONE_DISPLAY,
 } from "@/lib/agent/constants";
 import { recentPublicListings } from "@/lib/agent/publicData";
+import { getPartsHubCategories } from "@/lib/seo/partsHubs";
 
 const KEY_PAGES: Array<[string, string, string]> = [
   ["Home", "/index.md", "Marketplace overview for technicians"],
@@ -34,7 +35,7 @@ export async function buildLlmsTxt(): Promise<string> {
   const lines = [
     `# ${SITE_NAME}`,
     "",
-    "> SparesX is a marketplace for mobile repair technicians in India to list, find, and request spare parts. Buyers and sellers connect directly. SparesX does not process payments, escrow, or shipping.",
+    "> SparesX is an India marketplace for buying, selling, and requesting new, used, and refurbished mobile spare parts. Repair technicians and spare-parts sellers connect directly. SparesX does not process payments, escrow, or shipping.",
     "",
     `${SITE_NAME} is operated by ${NOON_COMPUTERS_NAME} (${NOON_COMPUTERS_URL}). Founder: ${FOUNDER_NAME}.`,
     "",
@@ -50,6 +51,20 @@ export async function buildLlmsTxt(): Promise<string> {
 
   for (const [title, path, note] of KEY_PAGES) {
     lines.push(`- [${title}](${absoluteUrl(path)}): ${note}`);
+  }
+
+  try {
+    const hubs = await getPartsHubCategories();
+    if (hubs.length) {
+      lines.push("", "## Category hubs", "");
+      for (const hub of hubs) {
+        lines.push(
+          `- [${hub.label}](${absoluteUrl(`/parts/${hub.slug}.md`)}): Public category hub`,
+        );
+      }
+    }
+  } catch {
+    // Hubs may be unavailable during build or local work.
   }
 
   try {

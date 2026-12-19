@@ -58,9 +58,9 @@ export const ABOUT_META = {
 } as const;
 
 export const HOME_META = {
-  title: "SparesX — Mobile Spare Parts Marketplace for Technicians",
+  title: "SparesX | Buy & Sell New and Used Mobile Spare Parts in India",
   description:
-    "SparesX is a marketplace for mobile spare parts in India where technicians list, find, and request parts. Trust scores help you connect directly — SparesX does not process payments.",
+    "Buy, sell and request new, used and refurbished mobile spare parts in India. Find motherboards, displays, cameras and more on SparesX.",
 } as const;
 
 /** Shared Organization JSON-LD for SparesX (single #organization id). */

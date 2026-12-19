@@ -6,6 +6,7 @@ import { buildPartTypeMatch } from "@/lib/categories/partTypeMatch";
 import { ensureCategoriesReconciled } from "@/lib/categories/ensureReconciled";
 import { buildStructuredModelFilter } from "@/lib/products/structuredModelFilter";
 import { resolveSort, totalPages } from "@/lib/products/listSort";
+import { sanitizePublicContactInfo } from "@/lib/privacy/contactInfo";
 
 export { buildStructuredModelFilter } from "@/lib/products/structuredModelFilter";
 export { resolveSort, totalPages } from "@/lib/products/listSort";
@@ -441,7 +442,7 @@ export async function fetchProductList(
     return {
       _id: String(doc._id),
       slug: doc.slug || undefined,
-      name: doc.name || "",
+      name: sanitizePublicContactInfo(doc.name || ""),
       price: typeof doc.price === "number" ? doc.price : 0,
       images: Array.isArray(doc.images) ? doc.images.filter(Boolean) : [],
       brand: doc.brand || undefined,

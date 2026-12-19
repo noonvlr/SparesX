@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { productPath } from "@/lib/seo/site";
 
 /**
@@ -13,6 +13,9 @@ export function revalidateListingCaches(product?: {
   try {
     revalidatePath("/");
     revalidatePath("/products");
+    revalidatePath("/parts");
+    revalidatePath("/sitemap.xml");
+    revalidateTag("parts-hubs", { expire: 0 });
     if (product && (product.slug || product._id)) {
       revalidatePath(
         productPath({

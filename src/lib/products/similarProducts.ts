@@ -129,22 +129,55 @@ export function rankSimilarProducts<T extends SimilarCandidate>(
     .map((row) => row.item);
 }
 
+function sameText(a?: string | null, b?: string | null): boolean {
+  return Boolean(norm(a) && norm(a) === norm(b));
+}
+
 /** Contextual heading + browse URL for the similar section. */
-export function similarSectionCopy(seed: {
-  brand?: string | null;
-  partType?: string | null;
-  deviceModel?: string | null;
-  partLabel?: string | null;
-}) {
+export function similarSectionCopy(
+  seed: {
+    brand?: string | null;
+    partType?: string | null;
+    deviceModel?: string | null;
+    partLabel?: string | null;
+  },
+  products: Array<{
+    brand?: string | null;
+    partType?: string | null;
+    deviceModel?: string | null;
+  }> = [],
+) {
   const brand = seed.brand?.trim() || "";
   const model = seed.deviceModel?.trim() || "";
   const part = (seed.partLabel || seed.partType || "").trim();
   const device = [brand, model].filter(Boolean).join(" ");
+  const hasProducts = products.length > 0;
+  const allExact =
+    hasProducts &&
+    products.every(
+      (item) =>
+        sameText(item.partType || seed.partType, seed.partType) &&
+        sameText(item.deviceModel, seed.deviceModel) &&
+        (!seed.brand || sameText(item.brand, seed.brand)),
+    );
+  const allSameBrandPart =
+    hasProducts &&
+    products.every(
+      (item) =>
+        sameText(item.partType || seed.partType, seed.partType) &&
+        (!seed.brand || sameText(item.brand, seed.brand)),
+    );
 
-  let title = "Similar parts";
-  let subtitle = "Other listings that match this part";
-  if (part && device) {
+  let title = "Comparable listings";
+  let subtitle = "Similar spare parts. Compatibility can differ by model.";
+  if (allExact && part && device) {
     title = `More ${part} for ${device}`;
+    subtitle = "Listings for this model and part type";
+  } else if (allSameBrandPart && part && brand) {
+    title = `More ${brand} ${part} listings`;
+    subtitle = "Same brand and part type. Confirm the model before buying.";
+  } else if (part && device && !hasProducts) {
+    title = `More ${part} listings`;
     subtitle = "Closest matches by brand, model, and part type";
   } else if (part) {
     title = `More ${part} listings`;

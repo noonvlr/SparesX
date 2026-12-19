@@ -12,6 +12,7 @@ import {
 import { formatPartTypeLabel } from "@/lib/products/listingTitle";
 import { loadPublicProductForPage } from "@/lib/products/loadPublicProduct";
 import { productJsonLdImages } from "@/lib/seo/productJsonLdImages";
+import { serializeJsonLd } from "@/lib/seo/jsonLd";
 import { SITE_NAME, absoluteUrl, partsPath, productPath, productUrl, slugifyPathSegment } from "@/lib/seo/site";
 
 export async function generateMetadata({
@@ -218,7 +219,9 @@ export default async function ProductSlugPage({
       (typeof product.modelNumber === "string" && product.modelNumber) ||
       String(product._id),
     mpn:
-      typeof product.modelNumber === "string" ? product.modelNumber : undefined,
+      typeof product.modelNumber === "string" && product.modelNumber.trim()
+        ? product.modelNumber.trim()
+        : undefined,
     brand: product.brand
       ? { "@type": "Brand", name: String(product.brand) }
       : undefined,
@@ -318,11 +321,11 @@ export default async function ProductSlugPage({
       <meta property="og:type" content="product" />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(productSchema) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbSchema) }}
       />
       <ProductDetail
         product={product as unknown as Parameters<typeof ProductDetail>[0]["product"]}

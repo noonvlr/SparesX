@@ -123,10 +123,13 @@ export default function SimilarProducts({
   if (!products.length) return null;
 
   const partLabel = formatPartTypeLabel(seed.partType) || seed.partType || "";
-  const { title, subtitle, browseHref } = similarSectionCopy({
-    ...seed,
-    partLabel,
-  });
+  const { title, subtitle, browseHref } = similarSectionCopy(
+    {
+      ...seed,
+      partLabel,
+    },
+    products,
+  );
   const viewAllHref = hubHref || browseHref;
 
   return (

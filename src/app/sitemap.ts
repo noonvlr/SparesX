@@ -6,6 +6,7 @@ import { SITE_URL } from "@/lib/seo/site";
 import { FOUNDER_IMAGE_URL } from "@/lib/seo/entities";
 import {
   PARTS_HUB_SITEMAP_LEAF_LIMIT,
+  getPartsHubBrands,
   getPartsHubCategories,
   getQualifyingPartsHubs,
   getPartsHubLeavesForSitemap,
@@ -162,18 +163,26 @@ async function loadPartsEntries(): Promise<MetadataRoute.Sitemap> {
   // Warm the shared cache once; hierarchy + leaves reuse the same aggregation.
   await getQualifyingPartsHubs();
 
-  const [categories, allHubs, leafHubs] = await Promise.all([
+  const [categories, leafHubs] = await Promise.all([
     getPartsHubCategories(),
-    getQualifyingPartsHubs(),
     getPartsHubLeavesForSitemap(PARTS_HUB_SITEMAP_LEAF_LIMIT),
   ]);
+  await getQualifyingPartsHubs();
+
+  const brandLists = await Promise.all(
+    categories.map(async (category) => ({
+      category,
+      brands: await getPartsHubBrands(category.slug),
+    })),
+  );
 
   const brandPaths = new Map<string, Date>();
-  for (const hub of allHubs) {
-    const path = `/parts/${hub.categorySlug}/${hub.brandSlug}`;
-    const prev = brandPaths.get(path);
-    if (!prev || hub.updatedAt.getTime() > prev.getTime()) {
-      brandPaths.set(path, hub.updatedAt);
+  for (const { category, brands } of brandLists) {
+    for (const brand of brands) {
+      brandPaths.set(
+        `/parts/${category.slug}/${brand.slug}`,
+        brand.updatedAt,
+      );
     }
   }
 
@@ -232,11 +241,9 @@ async function loadSellerEntries(): Promise<MetadataRoute.Sitemap> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
   const staticEntries = uniqueSitemapEntries(
     staticRoutes.map((route) =>
       entry(route.path, {
-        lastModified: now,
         changeFrequency: route.changeFrequency,
         priority: route.priority,
         ...(route.path === "/founder" ? { images: [FOUNDER_IMAGE_URL] } : {}),

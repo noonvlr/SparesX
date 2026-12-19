@@ -5,6 +5,7 @@ import {
   mergeFeaturedSlots,
   type HomepageFeaturedItem,
 } from "@/lib/products/featuredSlots";
+import { sanitizePublicContactInfo } from "@/lib/privacy/contactInfo";
 
 export type { HomepageFeaturedItem } from "@/lib/products/featuredSlots";
 export { mergeFeaturedSlots } from "@/lib/products/featuredSlots";
@@ -15,7 +16,7 @@ const FEATURED_SELECT =
 function mapDoc(p: Record<string, unknown>): HomepageFeaturedItem {
   return {
     _id: String(p._id),
-    name: String(p.name || ""),
+    name: sanitizePublicContactInfo(String(p.name || "")),
     price: typeof p.price === "number" ? p.price : 0,
     images: Array.isArray(p.images) ? (p.images as string[]) : [],
     brand: p.brand ? String(p.brand) : undefined,

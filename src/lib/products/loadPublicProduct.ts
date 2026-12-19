@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db/connect";
 import { Product } from "@/lib/models/Product";
 import { User } from "@/lib/models/User";
 import type { AuthUser } from "@/lib/auth/requireUser";
+import { sanitizePublicContactInfo } from "@/lib/privacy/contactInfo";
 
 // Ensure User schema is registered for technician populate
 void User;
@@ -122,6 +123,17 @@ export async function loadPublicProduct(
     }
 
     const productObj = product.toObject() as unknown as Record<string, unknown>;
+    const viewerIsAdminEarly = viewer?.role === "admin";
+    if (!isOwner && !viewerIsAdminEarly) {
+      if (typeof productObj.name === "string") {
+        productObj.name = sanitizePublicContactInfo(productObj.name);
+      }
+      if (typeof productObj.description === "string") {
+        productObj.description = sanitizePublicContactInfo(
+          productObj.description,
+        );
+      }
+    }
 
     // Attach public trust badges; never expose WhatsApp/mobile unless owner
     // or WhatsApp is unlocked between viewer and seller (per user pair).
@@ -216,7 +228,7 @@ export async function loadPublicProduct(
       ).map((p) => ({
         _id: String(p._id),
         slug: p.slug || undefined,
-        name: p.name,
+        name: sanitizePublicContactInfo(p.name),
         price: p.price,
         images: p.images || [],
         brand: p.brand,

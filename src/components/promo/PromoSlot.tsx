@@ -157,7 +157,7 @@ function PromoUnit({
             height={(mobile || item.desktop).height}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain bg-[var(--surface-3)]"
           />
         </picture>
       </a>

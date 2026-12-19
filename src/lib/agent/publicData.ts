@@ -7,6 +7,9 @@ import { loadPublicProduct } from "@/lib/products/loadPublicProduct";
 import { openRequestActiveFilter } from "@/lib/requests/expiry";
 import { excludeBlockedSellers } from "@/lib/users/blockedSellers";
 import { productPath, absoluteUrl } from "@/lib/seo/site";
+import { formatListingTitle } from "@/lib/products/listingTitle";
+import { resolveCategoryLabel } from "@/lib/products/categoryLabels";
+import { sanitizePublicContactInfo } from "@/lib/privacy/contactInfo";
 
 function clip(value: unknown, max = 180): string {
   const text = String(value || "")
@@ -36,7 +39,7 @@ export async function searchPublicListings(params: {
   return {
     total: result.total,
     listings: result.products.map((item) => ({
-      name: item.name,
+      name: formatListingTitle(item),
       price: item.price,
       priceNegotiable: Boolean(item.priceNegotiable),
       brand: item.brand,
@@ -59,8 +62,16 @@ export async function getPublicListing(identifier: string) {
       : null;
 
   return {
-    name: String(product.name || ""),
-    description: clip(product.description, 600),
+    name: formatListingTitle({
+      name: String(product.name || ""),
+      brand: product.brand ? String(product.brand) : undefined,
+      deviceModel: product.deviceModel ? String(product.deviceModel) : undefined,
+      partType: product.partType ? String(product.partType) : undefined,
+    }),
+    description: clip(
+      sanitizePublicContactInfo(String(product.description || "")),
+      600,
+    ),
     price: typeof product.price === "number" ? product.price : 0,
     priceNegotiable: Boolean(product.priceNegotiable),
     brand: product.brand ? String(product.brand) : undefined,
@@ -113,8 +124,8 @@ export async function listPublicRequests(params: {
 
   return rows.map((row) => ({
     title: [row.brand, row.deviceModel, row.category].filter(Boolean).join(" "),
-    requester: row.name || "Technician",
-    description: clip(row.description, 220),
+    requester: sanitizePublicContactInfo(String(row.name || "")) || "Technician",
+    description: clip(sanitizePublicContactInfo(String(row.description || "")), 220),
     url: absoluteUrl(`/requests?focus=${String(row._id)}`),
   }));
 }
@@ -164,15 +175,22 @@ export async function recentPublicListings(limit = 8) {
     status: "approved",
   });
   const rows = await Product.find(query)
-    .select("name slug price brand deviceModel partType")
+    .select("name slug price brand deviceModel partType condition")
     .sort({ createdAt: -1 })
     .limit(limit)
     .lean();
   return rows.map((row) => ({
-    name: row.name || "Listing",
+    name: formatListingTitle(row),
     price: typeof row.price === "number" ? row.price : 0,
     url: absoluteUrl(productPath(row)),
-    note: [row.brand, row.deviceModel, row.partType].filter(Boolean).join(" · "),
+    note: [
+      row.brand,
+      row.deviceModel,
+      resolveCategoryLabel(row.partType, "part"),
+      row.condition,
+    ]
+      .filter(Boolean)
+      .join(" · "),
   }));
 }
 

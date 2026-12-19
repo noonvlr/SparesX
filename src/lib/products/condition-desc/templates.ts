@@ -15,6 +15,45 @@ const BOARD_NO: ConditionTemplate["fields"] = [
   },
 ];
 
+const MOTHERBOARD_FIELDS: ConditionTemplate["fields"] = [
+  {
+    id: "boardNumber",
+    label: "Board / part number",
+    placeholder: "e.g. board marking or OEM part no.",
+    optional: true,
+  },
+  {
+    id: "ramCapacity",
+    label: "RAM capacity",
+    placeholder: "e.g. 6 GB",
+    optional: true,
+  },
+  {
+    id: "storageCapacity",
+    label: "Storage capacity",
+    placeholder: "e.g. 128 GB",
+    optional: true,
+  },
+  {
+    id: "modelVariant",
+    label: "Model variant",
+    placeholder: "e.g. 5G / India variant",
+    optional: true,
+  },
+  {
+    id: "warrantyTerms",
+    label: "Warranty terms",
+    placeholder: "Only if you are offering a warranty",
+    optional: true,
+  },
+  {
+    id: "remarks",
+    label: "Additional remarks",
+    placeholder: "Anything buyers should know…",
+    optional: true,
+  },
+];
+
 const REMARKS_ONLY: ConditionTemplate["fields"] = [
   {
     id: "remarks",
@@ -29,7 +68,7 @@ export const TEMPLATES: Record<string, ConditionTemplate> = {
     id: "motherboard",
     label: "Motherboard",
     componentNoun: "motherboard",
-    fields: BOARD_NO,
+    fields: MOTHERBOARD_FIELDS,
     conflicts: [
       ["untouched", "repaired"],
       ["untouched", "water_damaged"],
@@ -46,6 +85,7 @@ export const TEMPLATES: Record<string, ConditionTemplate> = {
       ["no_software_lock", "cloud_locked"],
       ["no_software_lock", "account_locked"],
       ["no_software_lock", "network_locked"],
+      ["original", "aftermarket"],
     ],
     groups: [
       {
@@ -80,6 +120,17 @@ export const TEMPLATES: Record<string, ConditionTemplate> = {
         ],
       },
       {
+        id: "origin",
+        label: "Original, aftermarket or refurbished",
+        mode: "single",
+        optional: true,
+        options: [
+          { id: "original", label: "Original" },
+          { id: "aftermarket", label: "Aftermarket" },
+          { id: "refurbished", label: "Refurbished" },
+        ],
+      },
+      {
         id: "lock_status",
         label: "Device lock status",
         mode: "multi",
@@ -111,7 +162,15 @@ export const TEMPLATES: Record<string, ConditionTemplate> = {
     id: "display",
     label: "Display",
     componentNoun: "display",
-    fields: REMARKS_ONLY,
+    fields: [
+      {
+        id: "displayTechnology",
+        label: "Display technology",
+        placeholder: "e.g. OLED, AMOLED, LCD",
+        optional: true,
+      },
+      ...REMARKS_ONLY,
+    ],
     conflicts: [
       ["original", "aftermarket"],
       ["new_display", "used_display"],
@@ -234,6 +293,9 @@ export const TEMPLATES: Record<string, ConditionTemplate> = {
           { id: "rear", label: "Rear camera" },
           { id: "front", label: "Front / selfie camera" },
           { id: "depth", label: "Depth / secondary camera" },
+          { id: "ultrawide", label: "Ultrawide camera" },
+          { id: "telephoto", label: "Telephoto camera" },
+          { id: "complete_set", label: "Complete camera set" },
         ],
       },
       {
@@ -273,6 +335,12 @@ export const TEMPLATES: Record<string, ConditionTemplate> = {
         id: "healthPercent",
         label: "Reported health % (optional)",
         placeholder: "e.g. 87",
+        optional: true,
+      },
+      {
+        id: "ratedCapacity",
+        label: "Rated capacity",
+        placeholder: "e.g. 5000 mAh",
         optional: true,
       },
       ...REMARKS_ONLY,

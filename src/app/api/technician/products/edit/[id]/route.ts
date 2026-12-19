@@ -5,6 +5,7 @@ import { isAuthError, requireUser } from "@/lib/auth/requireUser";
 import { getOrCreateSiteSettings } from "@/lib/models/SiteSettings";
 import { sanitizeListingImageUrls } from "@/lib/security/allowedImageUrl";
 import { normalizeCondition } from "@/lib/products/createListing";
+import { rejectIfPublicContactInfo } from "@/lib/privacy/contactInfo";
 
 export async function PUT(
   req: NextRequest,
@@ -79,6 +80,14 @@ export async function PUT(
     priceNegotiable: Boolean(product.priceNegotiable),
     images: [...(product.images || [])],
   };
+
+  const contactError = rejectIfPublicContactInfo([
+    typeof name === "string" ? name : product.name,
+    typeof description === "string" ? description : product.description,
+  ]);
+  if (contactError) {
+    return NextResponse.json({ message: contactError }, { status: 400 });
+  }
 
   if (typeof name === "string" && name.trim()) product.name = name.trim();
   if (typeof description === "string" && description.trim()) {

@@ -76,6 +76,20 @@ export async function createTechnicianListing(params: {
     });
   }
 
+  const { rejectIfPublicContactInfo } = await import(
+    "@/lib/privacy/contactInfo"
+  );
+  const contactError = rejectIfPublicContactInfo([
+    input.name,
+    input.description,
+  ]);
+  if (contactError) {
+    throw Object.assign(new Error(contactError), {
+      status: 400,
+      code: "CONTACT_INFO_IN_PUBLIC_TEXT",
+    });
+  }
+
   const { formatListingTitle } = await import("@/lib/products/listingTitle");
   const listingName =
     (typeof input.name === "string" && input.name.trim()) ||

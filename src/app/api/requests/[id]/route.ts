@@ -4,6 +4,10 @@ import { RequestModel } from "@/lib/models/Request";
 import { errorResponse, isAuthError, requireUser } from "@/lib/auth/requireUser";
 import { getOptionalUser } from "@/lib/auth/getOptionalUser";
 import { openRequestActiveFilter } from "@/lib/requests/expiry";
+import {
+  rejectIfPublicContactInfo,
+  sanitizePublicContactInfo,
+} from "@/lib/privacy/contactInfo";
 
 function isOwner(doc: { userId?: unknown }, userId: string) {
   return String(doc.userId || "") === String(userId);
@@ -46,6 +50,14 @@ export async function GET(
         {
           request: {
             ...rest,
+            name:
+              typeof rest.name === "string"
+                ? sanitizePublicContactInfo(rest.name)
+                : rest.name,
+            description:
+              typeof rest.description === "string"
+                ? sanitizePublicContactInfo(rest.description)
+                : rest.description,
             email: undefined,
             phone: undefined,
             userId: undefined,
@@ -100,6 +112,10 @@ export async function PATCH(
           { message: "Description cannot be empty" },
           { status: 400 },
         );
+      }
+      const contactError = rejectIfPublicContactInfo([description]);
+      if (contactError) {
+        return NextResponse.json({ message: contactError }, { status: 400 });
       }
       requestDoc.description = description;
     }

@@ -3,6 +3,7 @@ import {
   formatListingTitle,
   formatPartTypeLabel,
 } from "@/lib/products/listingTitle";
+import { sanitizePublicContactInfo } from "@/lib/privacy/contactInfo";
 import { SITE_NAME } from "@/lib/seo/site";
 
 export type ProductMetaInput = {
@@ -26,12 +27,13 @@ export function formatConditionLabel(condition?: string | null): string {
   const value = String(condition || "").trim().toLowerCase();
   if (value === "used") return "Used";
   if (value === "new") return "New";
+  if (value === "refurbished") return "Refurbished";
   return value ? value.replace(/\b\w/g, (c) => c.toUpperCase()) : "";
 }
 
 /**
  * On-page H1 / Open Graph title.
- * Prefers "Samsung S24 Ultra — Mobile Camera" over a brand-less card title.
+ * Prefers "Samsung Galaxy S22 Plus 5G Motherboard" over a brand-less card title.
  */
 export function formatProductHeading(p: ProductMetaInput): string {
   return formatListingTitle(p);
@@ -44,29 +46,19 @@ export function formatProductHeading(p: ProductMetaInput): string {
  * product title here avoids the double "| SparesX | SparesX" that happens when
  * the page title already includes the brand name.
  *
- * Example: "Samsung S24 Ultra Camera (Used)"
+ * Example: "Samsung Galaxy S22 Plus 5G Motherboard (Used)"
  */
 export function buildProductSeoTitle(p: ProductMetaInput): string {
-  const device = formatDeviceLabel(p);
-  const part = formatPartTypeLabel(p.partType);
+  const heading = formatProductHeading(p);
   const condition = formatConditionLabel(p.condition);
-
-  // Drop a leading "Mobile " from part labels so the title doesn't read
-  // "… Mobile Camera" when the part slug already encodes the device class.
-  const partClean = part.replace(/^Mobile\s+/i, "") || part;
-
-  const subject = [device, partClean].filter(Boolean).join(" ");
-  const base = subject || formatListingTitle(p);
-
-  return condition ? `${base} (${condition})` : base;
+  return condition ? `${heading} (${condition})` : heading;
 }
 
 /**
  * Meta description built from structured product fields.
  *
- * Seller descriptions on SparesX are often one short sentence (or misspelled),
- * so we never rely on them alone. When a longer seller note exists we append
- * it; otherwise the structured sentence stands on its own.
+ * Seller descriptions are sanitised and never used as the sole source of
+ * the public snippet, so contact details cannot leak into metadata.
  */
 export function buildProductSeoDescription(p: ProductMetaInput): string {
   const heading = formatProductHeading(p);
@@ -95,7 +87,7 @@ export function buildProductSeoDescription(p: ProductMetaInput): string {
   }
 
   if (p.modelNumber) {
-    parts.push(`Model number ${p.modelNumber}.`);
+    parts.push(`Model number ${sanitizePublicContactInfo(p.modelNumber)}.`);
   }
 
   parts.push(
@@ -103,12 +95,10 @@ export function buildProductSeoDescription(p: ProductMetaInput): string {
   );
 
   const structured = parts.join(" ");
-  const sellerNote = String(p.description || "")
+  const sellerNote = sanitizePublicContactInfo(p.description)
     .replace(/\s+/g, " ")
     .trim();
 
-  // Only append the seller note when it adds more than a few words and isn't
-  // already covered by the structured sentence.
   if (
     sellerNote.length >= 40 &&
     !structured.toLowerCase().includes(sellerNote.toLowerCase())
